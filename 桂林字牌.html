@@ -34,7 +34,7 @@ select { border: 1px solid #d4dbd2; border-radius: 6px; padding: 7px; color: #34
 .notice a { white-space: nowrap; margin-left: 6px; }
 .table { padding: 22px 25px 20px; border-radius: 18px; background: #214e43; color: #eff3e9; box-shadow: 0 7px 24px #163b2810; }
 .opponents { display: grid; grid-template-columns: 1fr 100px 1fr; gap: 20px; align-items: start; }
-.opponent { min-height: 105px; padding: 13px 15px; background: #ffffff09; border: 1px solid #ffffff16; border-radius: 10px; }
+.opponent { position: relative; min-height: 105px; padding: 13px 15px; background: #ffffff09; border: 1px solid #ffffff16; border-radius: 10px; }
 .opponent .meld { flex-wrap: wrap; max-width: 100%; }
 .opponent.active { border-color: #dfc786; background: #ffffff0d; }
 .player-title { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; font-weight: 600; }
@@ -61,7 +61,7 @@ select { border: 1px solid #d4dbd2; border-radius: 6px; padding: 7px; color: #34
 .incoming-tile { visibility: hidden; }
 .meld.receiving { border-radius: 5px; outline: 2px solid #ead390; outline-offset: 4px; }
 .flow { font-size: 10px; color: #c1d2c0; opacity: .8; }
-.self { border-top: 1px solid #ffffff22; padding-top: 15px; }
+.self { position: relative; border-top: 1px solid #ffffff22; padding-top: 15px; }
 .self-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 11px; font-size: 11px; color: #d4dfcc; }
 .self-heading h2 { color: #f3f5ea; }
 #hand-count { font-size: 11px; font-weight: 400; color: #b2c6b3; margin-left: 6px; }
@@ -95,7 +95,7 @@ button.tile.selected { transform: translateY(-9px); outline: 2px solid #efc65f; 
 .hand-tools button[aria-pressed="true"] { background: #e9ddb4; color: #314f40; border-color: #e9ddb4; }
 .hand-tools small { font-size: 10px; opacity: .8; }
 .passed-cards { margin-top: 9px; color: #ead49e; font-size: 11px; line-height: 1.9; }
-.hand-group { display: flex; gap: 3px; position: relative; padding: 23px 5px 5px; border-radius: 6px; background: #ffffff0b; margin-right: 3px; }
+.hand-group { display: flex; flex-wrap: wrap; max-width: 100%; gap: 3px; position: relative; padding: 23px 5px 5px; border-radius: 6px; background: #ffffff0b; margin-right: 3px; }
 .hand-group-label { position: absolute; top: 4px; left: 5px; width: calc(100% - 10px); font-size: 10px; color: #d0ddc8; cursor: grab; user-select: none; }
 .hand-group-label:focus-visible { outline: 2px solid #ead390; outline-offset: 2px; }
 .hand-group-label:active { cursor: grabbing; }
@@ -105,10 +105,11 @@ button.tile.selected { transform: translateY(-9px); outline: 2px solid #efc65f; 
 .drop-before { box-shadow: -4px 0 0 #efce76; }
 .manual-layout .hand-group { border: 1px solid #e0d19733; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-#fireworks { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9000; pointer-events: none; }
-#win-celebration { position: fixed; left: 50%; top: 17%; transform: translateX(-50%); z-index: 9001; pointer-events: none; text-align: center; color: #ffedb2; text-shadow: 0 2px 18px #153b2e, 0 0 12px #684821; background: #193e36eb; border: 1px solid #eed58b88; border-radius: 15px; padding: 18px 32px; animation: win-banner 2.9s ease both; }
-#win-celebration strong { display: block; font-size: clamp(24px, 4vw, 40px); letter-spacing: .12em; white-space: nowrap; }
-#win-celebration span { display: block; font-size: 18px; margin-top: 7px; color: #eed8a2; }
+.player-celebration { position: absolute; inset: 0; z-index: 20; overflow: hidden; border-radius: inherit; pointer-events: none; background: radial-gradient(ellipse at center, #16362c18, transparent 75%); }
+#fireworks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#win-celebration { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100% - 16px); z-index: 1; pointer-events: none; text-align: center; color: #ffedb2; text-shadow: 0 2px 12px #153b2e; background: #193e36eb; border: 1px solid #eed58b88; border-radius: 12px; padding: 12px 10px; animation: win-banner 2.9s ease both; }
+#win-celebration strong { display: block; font-size: var(--celebration-title-size, 22px); letter-spacing: .04em; }
+#win-celebration span { display: block; font-size: 15px; margin-top: 7px; color: #eed8a2; }
 #win-celebration.quiet { animation: none; }
 @keyframes win-banner { 0% { opacity: 0; translate: 0 8px; } 12%, 80% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -5px; } }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 42px; align-items: center; margin-top: 12px; }
@@ -223,7 +224,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
         <li><strong>四张同牌：</strong>起手四张一起扫穿，不再拆成三张与散牌。已扫三张再自摸第四张自动扫穿；已碰三张自摸第四张，或已有扫/碰遇别人打出的第四张，开舵。第一副四张正常出牌；第二副及以后成组时，本家不再出牌，也不继续摸牌，直接轮到下家摸牌。起手第二副起各补一张，若补牌又产生四张则继续处理。</li>
         <li><strong>各家已出牌：</strong>每家牌区下方单独列出该家本局打出的所有牌，按出牌顺序排列。被吃、碰、开舵或胡取走的牌仍保留记录，以虚线和淡色标记；移到牌上可查看由谁取走。这是出牌记录，虚线牌不计入桌面剩余弃牌。</li>
         <li><strong>出牌位置与动画：</strong>当前出牌与待处理摸牌显示在对应玩家自家，桌面中间只显示回合状态。吃、碰、开舵或接炮时，来牌从出牌者飞入接牌者牌区；自摸吃牌也会移入本家组合区。移动时暂不能重复操作。</li>
-        <li><strong>胡牌烟花：</strong>任意一家胡牌后，字牌就位后播放短暂烟花，并显示胡牌者与胡数；流局不放烟花。特效不挡住操作，点“下一局”会立即清理。顶部“动画效果”可开启、关闭或跟随系统；跟随系统时尊重“减少动态效果”，只显示简洁胡牌提示。</li>
+        <li><strong>胡牌烟花：</strong>任意一家胡牌后，字牌就位后，仅在胡牌者自己的牌区内播放短暂烟花，并在该区显示胡牌者与胡数；不会铺满全局。特效随牌区滚动、缩放，不挡住操作，点“下一局”立即清理；流局不放烟花。顶部“动画效果”可开启、关闭或跟随系统；跟随系统时尊重“减少动态效果”，只在胡牌者牌区显示简洁提示。</li>
         <li><strong>胡：</strong>共七组；没有四张组时全部为三张组，有四张组时须含一对将。第一副四张与将抵消张数，第二副起每副多一张。达到起胡数即可胡。别人出牌的响应顺序是胡 → 开舵 → 碰 → 下家吃；两家同时可胡时，沿出牌方向靠近出牌者优先。</li>
         <li><strong>胡数：</strong>小碰 1、大碰 3；小扫/暗刻 3、大扫/暗刻 6；小扫穿 9、大扫穿 12；小开舵 6、大开舵 9；小一二三/二七十 3，对应大字 6；其他顺子、绞牌和将 0。胡牌取合法分组的最高胡数。</li>
         <li><strong>简化项：</strong>摸牌在本人选择或强制成组后处理，不进行全桌争取公开摸牌；未实现醒牌、特殊胡法与完整结算。接炮牌在本版剩余手牌分组中，未完全区分明暗来源。本版采用上面明确列出的四张与将牌流程，地方细则可继续调整。</li>
@@ -231,11 +232,10 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       </ul>
       <p>全程无需联网、账号或安装。设置中的起胡数从下一局生效。电脑每次行动采用随机延迟，默认正常速度为 1.2～2.8 秒，可随时切换快慢，立即生效。</p>
     </details>
-    <footer>桂林字牌 · 离线基础版 v0.7　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
+    <footer>桂林字牌 · 离线基础版 v0.8　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
   </main>
   <div id="card-motion-layer" aria-hidden="true"></div>
-  <canvas id="fireworks" aria-hidden="true" hidden></canvas>
-  <div id="win-celebration" aria-hidden="true" hidden></div>
+  <div id="celebration-assets" hidden><canvas id="fireworks" aria-hidden="true" hidden></canvas><div id="win-celebration" aria-hidden="true" hidden></div></div>
   <noscript>此游戏需要启用浏览器 JavaScript。请用 Edge、Chrome 或 Firefox 打开本地 index.html。</noscript>
 <script>
 /* 桂林字牌基础版：纯本地规则与牌局引擎，无外部依赖。 */
@@ -1099,37 +1099,74 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     return true;
   }
   function stopCelebration() {
-    if (celebration) {
-      cancelAnimationFrame(celebration.frame);
-      clearTimeout(celebration.timer);
-      celebration.context?.clearRect(0, 0, innerWidth, innerHeight);
+    const old = celebration;
+    if (old) {
+      cancelAnimationFrame(old.frame);
+      clearTimeout(old.timer);
+      old.observer?.disconnect();
+      old.context?.clearRect(0, 0, old.width, old.height);
     }
     celebration = null;
-    $('fireworks').hidden = true;
-    delete $('fireworks').dataset.running;
-    $('win-celebration').hidden = true;
+    const canvas = old?.canvas || $('fireworks'), banner = old?.banner || $('win-celebration');
+    canvas.hidden = true;
+    delete canvas.dataset.running;
+    banner.hidden = true;
+    $('celebration-assets').append(canvas, banner);
+    old?.root.classList.remove('winner-celebrating');
+    old?.layer.remove();
+  }
+  function resizeCelebration(state) {
+    if (celebration !== state || !state.layer.isConnected) return;
+    const width = state.layer.clientWidth, height = state.layer.clientHeight;
+    if (!width || !height) return;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    state.layer.style.setProperty('--celebration-title-size', Math.max(14, Math.min(30, width / 7)) + 'px');
+    if (width === state.width && height === state.height && dpr === state.dpr) return;
+    if (state.width && state.height) {
+      const sx = width / state.width, sy = height / state.height;
+      for (const p of state.particles) { p.x *= sx; p.y *= sy; p.vx *= sx; p.vy *= sy; p.gravity *= sy; }
+    }
+    Object.assign(state, { width, height, dpr });
+    if (state.context) {
+      state.canvas.width = Math.round(width * dpr);
+      state.canvas.height = Math.round(height * dpr);
+      state.context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  }
+  function syncCelebration() {
+    if (!celebration) return;
+    const state = celebration;
+    if (state.game !== game) { stopCelebration(); return; }
+    const root = playerRoot(state.winner);
+    if (state.layer.parentNode !== root) root.append(state.layer);
+    resizeCelebration(state);
   }
   function maybeCelebrate() {
     if (flight || game.phase !== 'over' || game.result.winner === null || celebratedGame === game) return;
     stopCelebration();
     celebratedGame = game;
     const winner = game.result.winner, banner = $('win-celebration'), canvas = $('fireworks');
+    const root = playerRoot(winner), layer = node('div', 'player-celebration');
+    layer.dataset.winner = winner;
+    layer.setAttribute('aria-hidden', 'true');
+    layer.append(canvas, banner);
+    root.append(layer);
+    root.classList.add('winner-celebrating');
     banner.replaceChildren(node('strong', '', NAMES[winner] + '胡牌'), node('span', '', game.result.hu + ' 胡'));
     banner.dataset.winner = winner;
     banner.classList.toggle('quiet', !motionAllowed());
     banner.hidden = false;
-    const state = { frame: 0, timer: 0, context: null };
+    const state = { frame: 0, timer: 0, context: null, root, layer, canvas, banner, winner, game, width: 0, height: 0, dpr: 0, particles: [] };
     celebration = state;
     const context = canvas.getContext('2d');
+    state.context = context;
+    resizeCelebration(state);
+    state.observer = new ResizeObserver(() => resizeCelebration(state));
+    state.observer.observe(layer);
     if (!motionAllowed() || !context) {
       state.timer = setTimeout(stopCelebration, 2200);
       return;
     }
-    const width = innerWidth, height = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    state.context = context;
     canvas.dataset.running = 'true';
     canvas.dataset.winner = winner;
     canvas.hidden = false;
@@ -1137,32 +1174,33 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     let seed = (performance.now() * 1000) >>> 0;
     const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     const colors = ['#ffe49a', '#ff8a69', '#7ce4c6', '#b5a4ff', '#ffb3dc'];
-    let particles = [], burst = 0;
-    const start = performance.now(), winnerRect = playerRoot(winner).getBoundingClientRect();
+    let burst = 0;
+    const start = performance.now();
     function frame(now) {
       if (celebration !== state) return;
+      const { width, height } = state;
       const elapsed = now - start;
       context.clearRect(0, 0, width, height);
       while (burst < 7 && elapsed >= burst * 210) {
-        const x = burst === 0 ? Math.max(50, Math.min(width - 50, winnerRect.left + winnerRect.width / 2)) : width * (0.15 + random() * 0.7);
-        const y = height * (0.18 + random() * 0.32);
+        const x = burst === 0 ? width / 2 : width * (0.2 + random() * 0.6);
+        const y = height * (0.2 + random() * 0.45), extent = Math.min(width, height);
         const born = burst * 210;
         for (let i = 0; i < 42; i++) {
-          const angle = Math.PI * 2 * i / 42 + random() * 0.09, speed = 110 + random() * 180;
-          particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, born, life: 950 + random() * 650, color: colors[burst % colors.length], size: 1.2 + random() * 1.4 });
+          const angle = Math.PI * 2 * i / 42 + random() * 0.09, speed = extent * (0.22 + random() * 0.4);
+          state.particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, gravity: extent * 0.25, born, life: 950 + random() * 650, color: colors[burst % colors.length], size: 1.2 + random() * 1.4 });
         }
         burst++;
       }
       context.globalCompositeOperation = 'lighter';
-      particles = particles.filter(p => elapsed - p.born < p.life);
-      for (const p of particles) {
+      state.particles = state.particles.filter(p => elapsed - p.born < p.life);
+      for (const p of state.particles) {
         const age = elapsed - p.born, t = age / 1000, previous = Math.max(0, t - 0.035);
         context.globalAlpha = Math.pow(1 - age / p.life, 1.4);
         context.strokeStyle = p.color;
         context.lineWidth = p.size;
         context.beginPath();
-        context.moveTo(p.x + p.vx * previous, p.y + p.vy * previous + 75 * previous * previous);
-        context.lineTo(p.x + p.vx * t + 0.1, p.y + p.vy * t + 75 * t * t + 0.1);
+        context.moveTo(p.x + p.vx * previous, p.y + p.vy * previous + p.gravity * previous * previous);
+        context.lineTo(p.x + p.vx * t + 0.1, p.y + p.vy * t + p.gravity * t * t + 0.1);
         context.stroke();
       }
       context.globalAlpha = 1;
@@ -1369,6 +1407,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     drawActions();
     $('logs').replaceChildren(...game.logs.map(text => node('li', '', text)));
     renderResult();
+    syncCelebration();
     previousView = snapshot();
     if (!move || !animateMove(move, sourceRect, targetOf(move, before))) {
       schedule();
@@ -1533,7 +1572,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     drawActions();
     schedule();
   }
-  window.addEventListener('resize', () => { settleMotion(); stopCelebration(); });
+  window.addEventListener('resize', () => { settleMotion(); syncCelebration(); });
   window.addEventListener('scroll', () => { if (flight) settleMotion(); }, { passive: true });
   $('motion').addEventListener('change', () => { settleMotion(); if (!motionAllowed()) stopCelebration(); });
   reducedMotion.addEventListener('change', () => { if ($('motion').value === 'auto') { settleMotion(); if (!motionAllowed()) stopCelebration(); } });

@@ -203,37 +203,74 @@
     return true;
   }
   function stopCelebration() {
-    if (celebration) {
-      cancelAnimationFrame(celebration.frame);
-      clearTimeout(celebration.timer);
-      celebration.context?.clearRect(0, 0, innerWidth, innerHeight);
+    const old = celebration;
+    if (old) {
+      cancelAnimationFrame(old.frame);
+      clearTimeout(old.timer);
+      old.observer?.disconnect();
+      old.context?.clearRect(0, 0, old.width, old.height);
     }
     celebration = null;
-    $('fireworks').hidden = true;
-    delete $('fireworks').dataset.running;
-    $('win-celebration').hidden = true;
+    const canvas = old?.canvas || $('fireworks'), banner = old?.banner || $('win-celebration');
+    canvas.hidden = true;
+    delete canvas.dataset.running;
+    banner.hidden = true;
+    $('celebration-assets').append(canvas, banner);
+    old?.root.classList.remove('winner-celebrating');
+    old?.layer.remove();
+  }
+  function resizeCelebration(state) {
+    if (celebration !== state || !state.layer.isConnected) return;
+    const width = state.layer.clientWidth, height = state.layer.clientHeight;
+    if (!width || !height) return;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    state.layer.style.setProperty('--celebration-title-size', Math.max(14, Math.min(30, width / 7)) + 'px');
+    if (width === state.width && height === state.height && dpr === state.dpr) return;
+    if (state.width && state.height) {
+      const sx = width / state.width, sy = height / state.height;
+      for (const p of state.particles) { p.x *= sx; p.y *= sy; p.vx *= sx; p.vy *= sy; p.gravity *= sy; }
+    }
+    Object.assign(state, { width, height, dpr });
+    if (state.context) {
+      state.canvas.width = Math.round(width * dpr);
+      state.canvas.height = Math.round(height * dpr);
+      state.context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  }
+  function syncCelebration() {
+    if (!celebration) return;
+    const state = celebration;
+    if (state.game !== game) { stopCelebration(); return; }
+    const root = playerRoot(state.winner);
+    if (state.layer.parentNode !== root) root.append(state.layer);
+    resizeCelebration(state);
   }
   function maybeCelebrate() {
     if (flight || game.phase !== 'over' || game.result.winner === null || celebratedGame === game) return;
     stopCelebration();
     celebratedGame = game;
     const winner = game.result.winner, banner = $('win-celebration'), canvas = $('fireworks');
+    const root = playerRoot(winner), layer = node('div', 'player-celebration');
+    layer.dataset.winner = winner;
+    layer.setAttribute('aria-hidden', 'true');
+    layer.append(canvas, banner);
+    root.append(layer);
+    root.classList.add('winner-celebrating');
     banner.replaceChildren(node('strong', '', NAMES[winner] + '胡牌'), node('span', '', game.result.hu + ' 胡'));
     banner.dataset.winner = winner;
     banner.classList.toggle('quiet', !motionAllowed());
     banner.hidden = false;
-    const state = { frame: 0, timer: 0, context: null };
+    const state = { frame: 0, timer: 0, context: null, root, layer, canvas, banner, winner, game, width: 0, height: 0, dpr: 0, particles: [] };
     celebration = state;
     const context = canvas.getContext('2d');
+    state.context = context;
+    resizeCelebration(state);
+    state.observer = new ResizeObserver(() => resizeCelebration(state));
+    state.observer.observe(layer);
     if (!motionAllowed() || !context) {
       state.timer = setTimeout(stopCelebration, 2200);
       return;
     }
-    const width = innerWidth, height = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    state.context = context;
     canvas.dataset.running = 'true';
     canvas.dataset.winner = winner;
     canvas.hidden = false;
@@ -241,32 +278,33 @@
     let seed = (performance.now() * 1000) >>> 0;
     const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     const colors = ['#ffe49a', '#ff8a69', '#7ce4c6', '#b5a4ff', '#ffb3dc'];
-    let particles = [], burst = 0;
-    const start = performance.now(), winnerRect = playerRoot(winner).getBoundingClientRect();
+    let burst = 0;
+    const start = performance.now();
     function frame(now) {
       if (celebration !== state) return;
+      const { width, height } = state;
       const elapsed = now - start;
       context.clearRect(0, 0, width, height);
       while (burst < 7 && elapsed >= burst * 210) {
-        const x = burst === 0 ? Math.max(50, Math.min(width - 50, winnerRect.left + winnerRect.width / 2)) : width * (0.15 + random() * 0.7);
-        const y = height * (0.18 + random() * 0.32);
+        const x = burst === 0 ? width / 2 : width * (0.2 + random() * 0.6);
+        const y = height * (0.2 + random() * 0.45), extent = Math.min(width, height);
         const born = burst * 210;
         for (let i = 0; i < 42; i++) {
-          const angle = Math.PI * 2 * i / 42 + random() * 0.09, speed = 110 + random() * 180;
-          particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, born, life: 950 + random() * 650, color: colors[burst % colors.length], size: 1.2 + random() * 1.4 });
+          const angle = Math.PI * 2 * i / 42 + random() * 0.09, speed = extent * (0.22 + random() * 0.4);
+          state.particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, gravity: extent * 0.25, born, life: 950 + random() * 650, color: colors[burst % colors.length], size: 1.2 + random() * 1.4 });
         }
         burst++;
       }
       context.globalCompositeOperation = 'lighter';
-      particles = particles.filter(p => elapsed - p.born < p.life);
-      for (const p of particles) {
+      state.particles = state.particles.filter(p => elapsed - p.born < p.life);
+      for (const p of state.particles) {
         const age = elapsed - p.born, t = age / 1000, previous = Math.max(0, t - 0.035);
         context.globalAlpha = Math.pow(1 - age / p.life, 1.4);
         context.strokeStyle = p.color;
         context.lineWidth = p.size;
         context.beginPath();
-        context.moveTo(p.x + p.vx * previous, p.y + p.vy * previous + 75 * previous * previous);
-        context.lineTo(p.x + p.vx * t + 0.1, p.y + p.vy * t + 75 * t * t + 0.1);
+        context.moveTo(p.x + p.vx * previous, p.y + p.vy * previous + p.gravity * previous * previous);
+        context.lineTo(p.x + p.vx * t + 0.1, p.y + p.vy * t + p.gravity * t * t + 0.1);
         context.stroke();
       }
       context.globalAlpha = 1;
@@ -473,6 +511,7 @@
     drawActions();
     $('logs').replaceChildren(...game.logs.map(text => node('li', '', text)));
     renderResult();
+    syncCelebration();
     previousView = snapshot();
     if (!move || !animateMove(move, sourceRect, targetOf(move, before))) {
       schedule();
@@ -637,7 +676,7 @@
     drawActions();
     schedule();
   }
-  window.addEventListener('resize', () => { settleMotion(); stopCelebration(); });
+  window.addEventListener('resize', () => { settleMotion(); syncCelebration(); });
   window.addEventListener('scroll', () => { if (flight) settleMotion(); }, { passive: true });
   $('motion').addEventListener('change', () => { settleMotion(); if (!motionAllowed()) stopCelebration(); });
   reducedMotion.addEventListener('change', () => { if ($('motion').value === 'auto') { settleMotion(); if (!motionAllowed()) stopCelebration(); } });

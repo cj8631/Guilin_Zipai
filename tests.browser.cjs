@@ -11,6 +11,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function main() {
   const executable = process.argv[2];
   if (!executable) throw new Error('请提供 Chrome 或 Edge 可执行文件路径');
+  const testSeed = Number(process.argv[4] || 11);
+  if (!Number.isSafeInteger(testSeed) || testSeed < 0 || testSeed > 0xffffffff) throw new Error('无效测试种子');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'guilin-zipai-'));
   const child = spawn(executable, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
   let socket;
@@ -81,7 +83,7 @@ async function main() {
     await send('Runtime.enable');
     await send('Network.enable');
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-    await send('Page.addScriptToEvaluateOnNewDocument', { source: 'let zipaiTestSeed=11; Math.random=()=>{zipaiTestSeed=(Math.imul(zipaiTestSeed,1664525)+1013904223)>>>0;return zipaiTestSeed/4294967296;};' });
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: 'let zipaiTestSeed=' + testSeed + '; Math.random=()=>{zipaiTestSeed=(Math.imul(zipaiTestSeed,1664525)+1013904223)>>>0;return zipaiTestSeed/4294967296;};' });
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: pathToFileURL(path.join(__dirname, process.argv[3] || 'index.html')).href });
     for (let i = 0; i < 100; i++) {
@@ -245,6 +247,31 @@ async function main() {
     assert.ok(fireworks.banner.includes('胡牌'));
     assert.equal(fireworks.passThrough, 'none');
     assert.equal(fireworks.button, true, '庆祝特效不应挡住下一局');
+    const localCelebration = await evaluate(`(() => {
+      window.zipaiLocalCelebration = () => {
+        const canvas=document.getElementById('fireworks'), banner=document.getElementById('win-celebration');
+        const winner=Number(canvas.dataset.winner), root=winner===0?document.querySelector('.self'):document.getElementById('player-'+winner);
+        const host=canvas.closest('.player-celebration'), box=root.getBoundingClientRect(), c=canvas.getBoundingClientRect(), b=banner.getBoundingClientRect();
+        const inside=r=>r.left>=box.left-1 && r.top>=box.top-1 && r.right<=box.right+1 && r.bottom<=box.bottom+1;
+        return {winner, attached:host?.parentNode===root, count:document.querySelectorAll('.player-celebration').length, clipped:host&&getComputedStyle(host).overflow==='hidden', canvasInside:inside(c), bannerInside:inside(b), running:canvas.dataset.running==='true', width:c.width, height:c.height, dx:c.left-box.left, dy:c.top-box.top};
+      };
+      return window.zipaiLocalCelebration();
+    })()`);
+    assert.equal(localCelebration.attached, true, '烟花必须附着于胡牌者自家');
+    assert.equal(localCelebration.count, 1);
+    assert.equal(localCelebration.clipped, true, '烟花必须裁剪在赢家牌区');
+    assert.equal(localCelebration.canvasInside, true);
+    assert.equal(localCelebration.bannerInside, true, '胡牌提示同样不能覆盖全局');
+    await evaluate('window.scrollBy(0, 70)');
+    const scrolledCelebration = await evaluate('window.zipaiLocalCelebration()');
+    assert.equal(scrolledCelebration.canvasInside && scrolledCelebration.bannerInside && scrolledCelebration.running, true, '滚动时局部烟花应跟随赢家牌区');
+    assert.equal(scrolledCelebration.dy, localCelebration.dy);
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await delay(50);
+    const resizedCelebration = await evaluate('window.zipaiLocalCelebration()');
+    assert.equal(resizedCelebration.canvasInside && resizedCelebration.bannerInside && resizedCelebration.running, true, '窗口变化后仍须限定在赢家区域');
+    await evaluate("document.getElementById('sort-manual').click()");
+    assert.equal(await evaluate('window.zipaiLocalCelebration().attached && window.zipaiLocalCelebration().running'), true, '重绘牌区不能丢失或全局化烟花');
     if (process.env.ZIPAI_SCREENSHOT) {
       const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
       fs.writeFileSync(path.join(path.dirname(process.env.ZIPAI_SCREENSHOT), 'guilin-zipai-fireworks.png'), Buffer.from(shot.data, 'base64'));
@@ -278,7 +305,7 @@ async function main() {
     }
     assert.deepEqual(external, [], '本地页面不应发起网络请求');
     assert.deepEqual(errors, [], '浏览器运行不应抛出异常');
-    console.log(JSON.stringify({ passed: true, initial, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, rejectedDraws: rejected, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, rotatedDealer: true, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
+    console.log(JSON.stringify({ passed: true, testSeed, initial, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, localCelebration, celebrationScrollAndResize:true, rejectedDraws: rejected, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, rotatedDealer: true, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
     await send('Browser.close').catch(() => {});
   } finally {
     clearTimeout(timeout);
