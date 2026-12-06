@@ -1,0 +1,289 @@
+// 可选浏览器验证：node tests.browser.cjs "C:\path\to\chrome.exe"
+// 不需要第三方包；Node.js 22+，使用 Chromium 的本地调试接口。
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
+const { pathToFileURL } = require('node:url');
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function main() {
+  const executable = process.argv[2];
+  if (!executable) throw new Error('请提供 Chrome 或 Edge 可执行文件路径');
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'guilin-zipai-'));
+  const child = spawn(executable, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+  let socket;
+  const timeout = setTimeout(() => { child.kill(); console.error('浏览器验证超过45秒'); process.exit(1); }, 45000);
+  try {
+    const endpoint = await new Promise((resolve, reject) => {
+      let text = '';
+      const t = setTimeout(() => reject(new Error('浏览器启动超时：' + text.slice(-1000))), 15000);
+      child.stderr.on('data', data => {
+        text += data;
+        const match = text.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (match) { clearTimeout(t); resolve(match[1]); }
+      });
+      child.on('error', reject);
+      child.on('exit', code => { clearTimeout(t); reject(new Error('浏览器提前退出：' + code + ' ' + text.slice(-1000))); });
+    });
+    console.log('本地无界面浏览器已启动');
+    const origin = new URL(endpoint).origin.replace('ws:', 'http:');
+    const targets = await (await fetch(origin + '/json/list')).json();
+    const target = targets.find(t => t.type === 'page');
+    socket = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { socket.addEventListener('open', resolve, { once: true }); socket.addEventListener('error', reject, { once: true }); });
+    let id = 0, interceptedDrag = null;
+    const requests = new Map(), errors = [], external = [];
+    socket.addEventListener('message', event => {
+      const msg = JSON.parse(event.data);
+      if (msg.id) {
+        const pending = requests.get(msg.id);
+        if (!pending) return;
+        requests.delete(msg.id);
+        clearTimeout(pending.timeout);
+        if (msg.error) pending.reject(new Error(JSON.stringify(msg.error)));
+        else pending.resolve(msg.result);
+      } else if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails);
+      else if (msg.method === 'Input.dragIntercepted') interceptedDrag = msg.params.data;
+      else if (msg.method === 'Network.requestWillBeSent' && /^https?:/.test(msg.params.request.url)) external.push(msg.params.request.url);
+    });
+    function send(method, params = {}) {
+      return new Promise((resolve, reject) => {
+        const key = ++id;
+        const t = setTimeout(() => { requests.delete(key); reject(new Error('调试命令超时：' + method)); }, 10000);
+        requests.set(key, { resolve, reject, timeout: t });
+        socket.send(JSON.stringify({ id: key, method, params }));
+      });
+    }
+    async function evaluate(expression) {
+      const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+      return result.result.value;
+    }
+    async function nativeDrag(sourceSelector, targetSelector) {
+      const point = async selector => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) throw new Error('找不到拖动目标'); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+      const source = await point(sourceSelector), target = await point(targetSelector);
+      interceptedDrag = null;
+      await send('Input.setInterceptDrags', { enabled: true });
+      try {
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...source });
+        await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...source, button: 'left', buttons: 1, clickCount: 1 });
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: source.x + 16, y: source.y + 12, button: 'left', buttons: 1 });
+        for (let i = 0; i < 20 && !interceptedDrag; i++) await delay(10);
+        assert.ok(interceptedDrag, '鼠标操作应触发浏览器原生拖动');
+        for (const type of ['dragEnter', 'dragOver', 'drop']) await send('Input.dispatchDragEvent', { type, ...target, data: interceptedDrag });
+        await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...target, button: 'left', buttons: 0, clickCount: 1 });
+      } finally { await send('Input.setInterceptDrags', { enabled: false }); }
+      await delay(20);
+    }
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await send('Network.enable');
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: 'let zipaiTestSeed=11; Math.random=()=>{zipaiTestSeed=(Math.imul(zipaiTestSeed,1664525)+1013904223)>>>0;return zipaiTestSeed/4294967296;};' });
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await send('Page.navigate', { url: pathToFileURL(path.join(__dirname, process.argv[3] || 'index.html')).href });
+    for (let i = 0; i < 100; i++) {
+      if (await evaluate("!!document.querySelector('#hand button')")) break;
+      await delay(30);
+    }
+    const initial = await evaluate(`(() => ({ title: document.title, hand: document.querySelectorAll('#hand button').length, deck: document.getElementById('deck-count').textContent, hint: document.getElementById('hint').textContent, hidden: Array.from(document.querySelectorAll('.opponent .meld')).filter(m => m.querySelector('.hidden-tile')).every(m => !m.querySelector('.suit')) }))()`);
+    assert.ok(initial.title.includes('桂林字牌'));
+    assert.ok(initial.hand > 0);
+    assert.ok(Number(initial.deck) <= 19);
+    assert.equal(initial.hidden, true);
+    const arranged = await evaluate(`(() => {
+      const values = () => Array.from(document.querySelectorAll('#hand button')).map(b => Number(b.dataset.card)).sort((a,b)=>a-b).join();
+      const before = values();
+      document.getElementById('sort-groups').click();
+      return { before, after: values(), groups: document.querySelectorAll('#hand .hand-group').length, faces: Array.from(document.querySelectorAll('#hand button')).every(b => b.querySelector('.num').textContent === Zipai.face(Number(b.dataset.card))) };
+    })()`);
+    assert.equal(arranged.before, arranged.after, '理牌不能丢失或增加手牌');
+    assert.ok(arranged.groups > 0);
+    assert.equal(arranged.faces, true);
+    const beforeDrag = await evaluate(`(() => ({ cards: Array.from(document.querySelectorAll('#hand button')).map(b=>b.dataset.card).sort().join(), score: document.getElementById('self-score').textContent, groupIds: Array.from(document.querySelectorAll('#hand .hand-group')).map(g=>g.dataset.groupId) }))()`);
+    await nativeDrag('#hand .hand-group:nth-child(2) .hand-group-label', '#hand .hand-group:first-child .hand-group-label');
+    assert.equal(await evaluate("document.querySelector('#hand .hand-group').dataset.groupId"), beforeDrag.groupIds[1], '拖动组名应移动整组');
+    const movingId = await evaluate("document.querySelector('#hand .hand-group:first-child .hand-card').dataset.layoutId");
+    await nativeDrag('#hand .hand-group:first-child .hand-card', '#hand-dropzone');
+    assert.equal(await evaluate("document.querySelector('#hand .hand-group:last-child .hand-card').dataset.layoutId"), movingId, '拖出手牌应创建新组合');
+    assert.equal(await evaluate("document.querySelector('#hand .hand-group:last-child').querySelectorAll('.hand-card').length"), 1);
+    await nativeDrag('#hand .hand-group:last-child .hand-card', '#hand .hand-group:first-child .hand-group-label');
+    const dragResult = await evaluate(`(() => ({ cards: Array.from(document.querySelectorAll('#hand button')).map(b=>b.dataset.card).sort().join(), score: document.getElementById('self-score').textContent, manual: document.getElementById('sort-manual').getAttribute('aria-pressed'), lastInFirst: document.querySelector('#hand .hand-group:first-child .hand-card:last-child').dataset.layoutId, groups: Array.from(document.querySelectorAll('#hand .hand-group')).map(g => ({id:g.dataset.groupId, ids:Array.from(g.querySelectorAll('.hand-card')).map(c=>c.dataset.layoutId)})) }))()`);
+    assert.equal(dragResult.cards, beforeDrag.cards, '拖动组合不能改牌');
+    assert.equal(dragResult.score, beforeDrag.score, '拖动组合不能变成实际下牌');
+    assert.equal(dragResult.manual, 'true');
+    assert.equal(dragResult.lastInFirst, movingId, '拖牌到组合应合入目标组合');
+    await delay(270);
+    // 选择牌后按钮与 aria-pressed 应同步，双击可直接出牌。
+    const selected = await evaluate(`(() => { const hand = Array.from(document.querySelectorAll('#hand button')); const card = Zipai.chooseDiscard(hand.map(b => Number(b.dataset.card)).sort((a,b)=>a-b)); const b = hand.find(b => Number(b.dataset.card) === card); b.click(); return { card, cardId:b.dataset.layoutId, pressed: b.getAttribute('aria-pressed'), text: document.querySelector('#actions button').textContent }; })()`);
+    assert.equal(selected.pressed, 'true');
+    assert.ok(selected.text.startsWith('打出'));
+    await evaluate(`document.querySelector('#hand button[aria-pressed="true"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+    const after = await evaluate(`document.querySelectorAll('#hand button').length`);
+    assert.equal(after, initial.hand - 1);
+    const retainedLayout = await evaluate("Array.from(document.querySelectorAll('#hand .hand-group')).map(g=>({id:g.dataset.groupId,ids:Array.from(g.querySelectorAll('.hand-card')).map(c=>c.dataset.layoutId)}))");
+    assert.deepEqual(retainedLayout, dragResult.groups.map(g => ({ id:g.id, ids:g.ids.filter(id=>id!==selected.cardId) })).filter(g=>g.ids.length), '出牌后应保留其他手动组合');
+    const piles = await evaluate(`(() => ({ count: document.querySelectorAll('[data-discards-for]').length, selfCard: Number(document.querySelector('#self-discards [data-discard-card]').dataset.discardCard), nearPlayers: [1,2].every(who => !!document.querySelector('#player-' + who + ' [data-discards-for="' + who + '"]')) }))()`);
+    assert.equal(piles.count, 3, '每家应有独立的出牌记录');
+    assert.equal(piles.selfCard, selected.card);
+    assert.equal(piles.nearPlayers, true, '电脑出牌记录应在各自牌区');
+    const localPlay = await evaluate(`(() => ({ centerCards: document.querySelectorAll('.center .tile').length, selfCurrent: Number(document.querySelector('.self .player-current .tile').dataset.value), flying: document.querySelector('.flying-card')?.dataset.motion, locked: document.querySelector('.table').getAttribute('aria-busy') }))()`);
+    assert.equal(localPlay.centerCards, 0, '桌面中央不应再显示牌面');
+    assert.equal(localPlay.selfCurrent, selected.card, '当前出牌应留在出牌者自家');
+    assert.equal(localPlay.flying, 'discard', '打出手牌应有移动动画');
+    assert.equal(localPlay.locked, 'true', '移动中不应重复接牌或出牌');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: false });
+    await delay(35);
+    assert.equal(await evaluate("!!document.querySelector('.flying-card')"), false, '改变窗口后应清理旧动画');
+    assert.equal(await evaluate("document.querySelector('.table').getAttribute('aria-busy')"), 'false');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
+    const waitingLayout = await evaluate("({disabled:document.querySelector('#hand button').disabled, deck:document.getElementById('deck-count').textContent, blocked:document.getElementById('passed-cards').textContent, count:document.querySelectorAll('#hand button').length})");
+    assert.equal(waitingLayout.disabled, true, '应在电脑行动前验证不能出牌时的拖动');
+    await nativeDrag('#hand .hand-group:first-child .hand-card', '#hand-dropzone');
+    assert.deepEqual(await evaluate("({disabled:document.querySelector('#hand button').disabled, deck:document.getElementById('deck-count').textContent, blocked:document.getElementById('passed-cards').textContent, count:document.querySelectorAll('#hand button').length})"), waitingLayout, '等待电脑时可拖牌，不能改变牌局或解除过牌限制');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: false });
+    await evaluate(`(() => { const s = document.getElementById('speed'); s.add(new Option('测试', '1')); s.value = '1'; s.dispatchEvent(new Event('change')); })()`);
+    let ended = false, rejected = 0, kept = 0;
+    for (let step = 0; step < 500; step++) {
+      const phase = await evaluate(`(() => {
+        const ghost = document.querySelector('.flying-card');
+        if (ghost) {
+          const animation = ghost.getAnimations()[0];
+          if (!animation) throw new Error('移动字牌必须有实际动画');
+          if (ghost.dataset.motion === 'claim' && !window.zipaiClaimMotionChecked) {
+            animation.pause();
+            const duration = animation.effect.getTiming().duration;
+            animation.currentTime = 0;
+            const start = ghost.getBoundingClientRect();
+            animation.currentTime = duration / 2;
+            const middle = ghost.getBoundingClientRect();
+            animation.currentTime = duration * 0.95;
+            const end = ghost.getBoundingClientRect();
+            if (Math.hypot(start.x - end.x, start.y - end.y) < 8 || Math.hypot(start.x - middle.x, start.y - middle.y) < 4) throw new Error('吃碰动画必须真的从出牌者移动到接牌者');
+            if (ghost.dataset.from === ghost.dataset.to) throw new Error('接牌动画的来源和接牌者应不同');
+            if (document.querySelector('#actions button:not(:disabled)')) throw new Error('动画中不得再次操作');
+            window.zipaiClaimMotionChecked = { from: ghost.dataset.from, to: ghost.dataset.to, action: ghost.dataset.action, moved: Math.round(Math.hypot(start.x-end.x,start.y-end.y)) };
+            animation.playbackRate = 40;
+            animation.play();
+          } else animation.playbackRate = 40;
+          return 'animation';
+        }
+        if (!document.getElementById('result').hidden) return 'over';
+        if (document.querySelector('.center .tile')) throw new Error('出牌不应回到桌子中央');
+        const current = document.querySelector('.player-current[data-event="discard"]');
+        if (current && !current.closest(current.dataset.currentPlayer === '0' ? '.self' : '#player-' + current.dataset.currentPlayer)) throw new Error('当前牌必须位于出牌者自家');
+        if (document.documentElement.scrollWidth > window.innerWidth) throw new Error('对局中的牌与下火按钮不应溢出窄窗口');
+        const restriction = document.getElementById('passed-cards');
+        if (!restriction.hidden && !window.zipaiRestrictionChecked) {
+          const text = restriction.textContent;
+          document.getElementById('sort-size').click();
+          document.getElementById('sort-groups').click();
+          if (document.getElementById('passed-cards').textContent !== text) throw new Error('理牌不得解除过牌限制');
+          window.zipaiRestrictionChecked = true;
+        }
+        for (const meld of document.querySelectorAll('.opponent [data-meld="sao"]')) {
+          if (meld.querySelectorAll('.hidden-tile').length !== 3 || meld.querySelector('.suit')) throw new Error('电脑暗起必须下三张暗牌，不能亮出牌面');
+        }
+        for (const meld of document.querySelectorAll('#self-melds [data-meld="sao"]')) {
+          if (meld.querySelectorAll('.tile').length !== 3 || meld.querySelector('.hidden-tile')) throw new Error('自己的暗起应下三张可见牌');
+        }
+        for (const meld of document.querySelectorAll('[data-meld="chi"][data-source="draw"]')) {
+          if (meld.querySelectorAll('.tile').length !== 3 || meld.querySelector('.hidden-tile')) throw new Error('自摸吃牌必须明示三张');
+        }
+        const buttons = Array.from(document.querySelectorAll('#actions button:not(:disabled)'));
+        if (buttons.some(b => /^收下/.test(b.textContent))) throw new Error('不得出现自由收下散牌入口');
+        const hu = buttons.find(b => /^胡/.test(b.textContent));
+        if (hu) { hu.click(); return 'action'; }
+        const keep = buttons.find(b => /^吃并下牌/.test(b.textContent));
+        if (keep) {
+          const count = document.querySelectorAll('#hand button').length;
+          const before = document.querySelectorAll('#self-melds [data-source="draw"]').length;
+          const groups = Number(keep.dataset.fireCount) + 1;
+          keep.click();
+          if (document.querySelectorAll('#hand button').length !== count - (3 * groups - 1)) throw new Error('自摸吃牌与下火消耗张数不正确');
+          if (document.querySelectorAll('#self-melds [data-source="draw"]').length !== before + groups) throw new Error('自摸吃牌和下火必须全部明示下牌');
+          return 'keep';
+        }
+        const reject = buttons.find(b => /^不要/.test(b.textContent));
+        if (reject) {
+          const before = Array.from(document.querySelectorAll('#hand button')).map(b => b.dataset.card).sort().join();
+          reject.click();
+          const after = Array.from(document.querySelectorAll('#hand button')).map(b => b.dataset.card).sort().join();
+          if (before !== after) throw new Error('直接打出摸牌后原手牌发生变化');
+          return 'reject';
+        }
+        const claim = buttons.find(b => /^(开舵|碰|吃|摸一张|结算流局)/.test(b.textContent));
+        if (claim) {
+          const count = document.querySelectorAll('#hand button').length;
+          const before = document.querySelectorAll('#self-melds .meld').length;
+          const chi = /^吃 /.test(claim.textContent), groups = Number(claim.dataset.fireCount || 0) + 1;
+          claim.click();
+          if (chi && (document.querySelectorAll('#hand button').length !== count - (3 * groups - 1) || document.querySelectorAll('#self-melds .meld').length !== before + groups)) throw new Error('接牌吃与连续下火应同时全部下牌');
+          return 'action';
+        }
+        const hand = Array.from(document.querySelectorAll('#hand button:not(:disabled)'));
+        if (hand.length) {
+          const card = Zipai.chooseDiscard(hand.map(b => Number(b.dataset.card)).sort((a,b)=>a-b));
+          hand.find(b => Number(b.dataset.card) === card).click();
+          document.querySelector('#actions button').click();
+          return 'discard';
+        }
+        return 'waiting';
+      })()`);
+      if (phase === 'over') { ended = true; break; }
+      if (phase === 'reject') rejected++;
+      if (phase === 'keep') kept++;
+      await delay(12);
+    }
+    assert.equal(ended, true, '应能经界面操作完成整局');
+    await delay(360);
+    const fireworks = await evaluate(`(() => { const c=document.getElementById('fireworks'); const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let pixels=0; for(let i=3;i<data.length;i+=4) if(data[i]) pixels++; return { running:c.dataset.running, winner:c.dataset.winner, pixels, passThrough:getComputedStyle(c).pointerEvents, banner:document.getElementById('win-celebration').textContent, button:!!document.querySelector('#actions button') }; })()`);
+    assert.equal(fireworks.running, 'true', '胡牌应播放烟花');
+    assert.ok(fireworks.pixels > 200, '烟花画布必须实际画出展开的粒子');
+    assert.ok(fireworks.banner.includes('胡牌'));
+    assert.equal(fireworks.passThrough, 'none');
+    assert.equal(fireworks.button, true, '庆祝特效不应挡住下一局');
+    if (process.env.ZIPAI_SCREENSHOT) {
+      const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+      fs.writeFileSync(path.join(path.dirname(process.env.ZIPAI_SCREENSHOT), 'guilin-zipai-fireworks.png'), Buffer.from(shot.data, 'base64'));
+    }
+    assert.ok(rejected > 0 && kept > 0, '应覆盖直接打出与自摸吃牌明示下牌两种操作');
+    const fireGroups = await evaluate("document.querySelectorAll('#self-melds [data-fire=\"true\"]').length");
+    assert.ok(fireGroups >= 2, '应覆盖连续下火并全部展示');
+    assert.equal(await evaluate('window.zipaiRestrictionChecked'), true, '应验证过牌提示及理牌不解除限制');
+    const claimedDiscards = await evaluate("document.querySelectorAll('.player-discards .tile.claimed').length");
+    assert.ok(claimedDiscards > 0, '被吃碰取走的出牌也应留在各家历史中并标记');
+    const claimMotion = await evaluate('window.zipaiClaimMotionChecked');
+    assert.ok(claimMotion && ['chi', 'peng', 'kaiduo', 'hu'].includes(claimMotion.action), '应验证实际接牌移动动画');
+    assert.equal(await evaluate("document.querySelector('.table').getAttribute('aria-busy')"), 'false', '动画结束后必须恢复操作');
+    assert.ok(await evaluate("document.getElementById('result').textContent.includes('最终手牌')"));
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: false });
+    assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth'), true, '结局公开四张牌时窄窗口不应溢出');
+    await evaluate("document.querySelector('#actions button').click()");
+    assert.equal(await evaluate("document.getElementById('fireworks').hidden && document.getElementById('win-celebration').hidden"), true, '新一局必须清理烟花和横幅');
+    await evaluate("document.getElementById('motion').value = 'auto'");
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await delay(60);
+    assert.equal(await evaluate("document.getElementById('dealer-label').textContent"), '电脑甲坐庄');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: false });
+    assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth'), true, '窄窗口不应横向溢出');
+    assert.equal(await evaluate("!!document.querySelector('.flying-card')"), false, '减少动态效果时应直接就位');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
+    const screenshot = process.env.ZIPAI_SCREENSHOT;
+    if (screenshot) {
+      const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+      fs.writeFileSync(screenshot, Buffer.from(shot.data, 'base64'));
+    }
+    assert.deepEqual(external, [], '本地页面不应发起网络请求');
+    assert.deepEqual(errors, [], '浏览器运行不应抛出异常');
+    console.log(JSON.stringify({ passed: true, initial, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, rejectedDraws: rejected, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, rotatedDealer: true, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
+    await send('Browser.close').catch(() => {});
+  } finally {
+    clearTimeout(timeout);
+    if (socket) socket.close();
+    child.kill();
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

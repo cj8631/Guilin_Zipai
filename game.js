@@ -1,0 +1,556 @@
+/* 桂林字牌基础版：纯本地规则与牌局引擎，无外部依赖。 */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.Zipai = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const NAMES = ['你', '电脑甲', '电脑乙'];
+  const rank = c => c % 10 + 1;
+  const big = c => c >= 10;
+  const face = c => big(c) ? '壹贰叁肆伍陆柒捌玖拾'[c % 10] : String(rank(c));
+  const label = c => (big(c) ? '大' : '小') + face(c);
+  const sorted = cards => cards.slice().sort((a, b) => a - b);
+  function counts(cards) {
+    const out = Array(20).fill(0);
+    cards.forEach(c => out[c]++);
+    return out;
+  }
+  function remove(cards, card) {
+    const index = cards.indexOf(card);
+    if (index < 0) throw new Error('牌不在手中：' + label(card));
+    cards.splice(index, 1);
+  }
+  function sequenceHu(cards) {
+    const a = sorted(cards);
+    if (a.every(c => big(c) === big(a[0]))) {
+      const r = a.map(rank).join(',');
+      if (r === '1,2,3' || r === '2,7,10') return big(a[0]) ? 6 : 3;
+    }
+    return 0;
+  }
+  // 不含刻子：同大小连续数、二七十、同数大小字搭配（绞牌）。
+  const SEQUENCES = [];
+  for (let suit = 0; suit < 2; suit++) {
+    for (let start = 0; start < 8; start++) {
+      SEQUENCES.push([start + suit * 10, start + 1 + suit * 10, start + 2 + suit * 10]);
+    }
+    SEQUENCES.push([1 + suit * 10, 6 + suit * 10, 9 + suit * 10]);
+  }
+  for (let n = 0; n < 10; n++) {
+    SEQUENCES.push([n, n, n + 10], [n, n + 10, n + 10]);
+  }
+  function chiOptions(hand, card) {
+    const available = counts(hand);
+    return SEQUENCES.filter(group => {
+      if (!group.includes(card)) return false;
+      const needed = group.slice();
+      needed.splice(needed.indexOf(card), 1);
+      const need = counts(needed);
+      return need.every((n, i) => n <= available[i]);
+    }).map(group => group.slice());
+  }
+  // 一次吃牌的完整方案：主吃消耗外来牌，余下同牌须逐组下火。
+  function chiPlans(hand, card) {
+    const plans = [], seen = new Set();
+    function finish(rest, groups) {
+      if (!rest.includes(card)) {
+        if (!rest.length) return; // 下完后仍须有一张散牌可打；直接成胡走胡牌入口。
+        const fires = groups.slice(1).sort((a, b) => a.join(',').localeCompare(b.join(',')));
+        const all = [groups[0], ...fires];
+        const key = all.map(g => g.join(',')).join('|');
+        if (!seen.has(key)) { seen.add(key); plans.push({ groups: all }); }
+        return;
+      }
+      for (const group of SEQUENCES.filter(g => g.includes(card))) {
+        const need = counts(group), available = counts(rest);
+        if (need.some((n, i) => n > available[i])) continue;
+        const next = rest.slice();
+        group.forEach(c => remove(next, c));
+        finish(next, [...groups, group.slice()]);
+      }
+    }
+    for (const group of chiOptions(hand, card)) {
+      const rest = hand.slice(), needed = group.slice();
+      needed.splice(needed.indexOf(card), 1);
+      needed.forEach(c => remove(rest, c));
+      finish(rest, [group]);
+    }
+    return plans;
+  }
+  function layChi(player, card, plan, source) {
+    const needed = plan.groups.flat();
+    needed.splice(needed.indexOf(card), 1);
+    needed.forEach(c => remove(player.hand, c));
+    plan.groups.forEach((group, index) => player.melds.push({ type: 'chi', cards: sorted(group), ...(source === 'draw' ? { source } : {}), ...(index ? { fire: true } : {}) }));
+  }
+  function meldHu(meld) {
+    if (meld.type === 'saochuan') return big(meld.cards[0]) ? 12 : 9;
+    if (meld.type === 'kaiduo') return big(meld.cards[0]) ? 9 : 6;
+    if (meld.type === 'peng') return big(meld.cards[0]) ? 3 : 1;
+    if (meld.type === 'sao') return big(meld.cards[0]) ? 6 : 3;
+    return sequenceHu(meld.cards);
+  }
+  // 对剩余手牌完整分解，取胡数最高的合法组合，而非贪心取第一个组合。
+  function winningHand(hand, melds = [], minimum = 10) {
+    const quads = quadCount(melds);
+    if (melds.length > 7 || hand.length + melds.reduce((n, m) => n + m.cards.length, 0) !== 21 + Math.max(0, quads - 1)) return null;
+    const cc = counts(hand);
+    const memo = new Map();
+    function solve(pairNeeded) {
+      const key = cc.join('') + ':' + pairNeeded;
+      if (memo.has(key)) return memo.get(key);
+      const first = cc.findIndex(n => n > 0);
+      if (first < 0) return pairNeeded ? null : { hu: 0, groups: [] };
+      let best = null;
+      const candidates = SEQUENCES.filter(g => g.includes(first));
+      if (cc[first] >= 3) candidates.unshift([first, first, first]);
+      if (pairNeeded && cc[first] >= 2) candidates.unshift([first, first]);
+      for (const g of candidates) {
+        const need = counts(g);
+        if (need.some((n, i) => n > cc[i])) continue;
+        g.forEach(c => cc[c]--);
+        const tail = solve(pairNeeded && g.length !== 2);
+        g.forEach(c => cc[c]++);
+        if (!tail) continue;
+        const triple = g.length === 3 && g[0] === g[1] && g[1] === g[2];
+        const points = triple ? (big(g[0]) ? 6 : 3) : sequenceHu(g);
+        if (!best || points + tail.hu > best.hu) {
+          best = { hu: points + tail.hu, groups: [g.slice(), ...tail.groups] };
+        }
+      }
+      memo.set(key, best);
+      return best;
+    }
+    const result = solve(quads > 0);
+    if (!result || result.groups.length + melds.length !== 7) return null;
+    const hu = result.hu + melds.reduce((sum, m) => sum + meldHu(m), 0);
+    return hu >= minimum ? { hu, groups: result.groups } : null;
+  }
+  const quadCount = melds => melds.filter(m => m.cards.length === 4).length;
+  const waitingSize = player => 20 + Math.max(0, quadCount(player.melds) - 1);
+  const physicalSize = player => player.hand.length + player.melds.reduce((n, m) => n + m.cards.length, 0);
+  function lockTriples(player) {
+    const cc = counts(player.hand);
+    for (let c = 0; c < 20; c++) {
+      if (cc[c] >= 3) {
+        const size = cc[c] === 4 ? 4 : 3;
+        for (let i = 0; i < size; i++) remove(player.hand, c);
+        player.melds.push({ type: size === 4 ? 'saochuan' : 'sao', cards: Array(size).fill(c) });
+      }
+    }
+    player.hand.sort((a, b) => a - b);
+  }
+  function acceptForced(player, card) {
+    const previous = player.melds.find(m => ['sao', 'peng'].includes(m.type) && m.cards[0] === card);
+    if (previous) {
+      previous.type = previous.type === 'sao' ? 'saochuan' : 'kaiduo';
+      previous.cards.push(card);
+      return previous.type;
+    }
+    const before = player.melds.length;
+    player.hand.push(card);
+    lockTriples(player);
+    return player.melds.length > before ? player.melds[player.melds.length - 1].type : null;
+  }
+  function winningOnCard(player, card, minimum) {
+    const upgraded = player.melds.findIndex(m => ['sao', 'peng'].includes(m.type) && m.cards[0] === card);
+    if (upgraded < 0) {
+      if (counts(player.hand)[card] === 3) {
+        const hand = player.hand.filter(c => c !== card);
+        const win = winningHand(hand, [...player.melds, { type: 'kaiduo', cards: Array(4).fill(card) }], minimum);
+        return win ? { ...win, fromHand: true } : null;
+      }
+      return winningHand([...player.hand, card], player.melds, minimum);
+    }
+    const melds = player.melds.map(m => ({ type: m.type, cards: m.cards.slice() }));
+    melds[upgraded].type = 'kaiduo';
+    melds[upgraded].cards.push(card);
+    const win = winningHand(player.hand, melds, minimum);
+    return win ? { ...win, upgrade: upgraded } : null;
+  }
+  // 仅供显示的理牌：完整组合、对子、搭子、散牌；不锁定或移走手牌。
+  function arrangeHand(hand) {
+    const cc = counts(hand), memo = new Map();
+    function solve() {
+      const key = cc.join('');
+      if (memo.has(key)) return memo.get(key);
+      const first = cc.findIndex(n => n > 0);
+      if (first < 0) return { score: 0, groups: [] };
+      const options = [{ cards: [first], kind: '散牌', score: 0 }];
+      if (cc[first] >= 2) options.push({ cards: [first, first], kind: '对子', score: 5 });
+      if (cc[first] >= 3) options.push({ cards: [first, first, first], kind: '三张', score: 12 });
+      for (const g of SEQUENCES.filter(g => g.includes(first))) {
+        options.push({ cards: g, kind: new Set(g.map(rank)).size === 1 ? '绞牌' : (g.map(rank).join() === '2,7,10' ? '二七十' : '顺子'), score: 9 + sequenceHu(g) * 0.4 });
+        for (const c of new Set(g)) if (c !== first) options.push({ cards: sorted([first, c]), kind: '搭子', score: 2 });
+      }
+      let best = null;
+      for (const option of options) {
+        const need = counts(option.cards);
+        if (need.some((n, i) => n > cc[i])) continue;
+        option.cards.forEach(c => cc[c]--);
+        const tail = solve();
+        option.cards.forEach(c => cc[c]++);
+        const score = option.score + tail.score;
+        if (!best || score > best.score) best = { score, groups: [{ kind: option.kind, cards: option.cards.slice() }, ...tail.groups] };
+      }
+      memo.set(key, best);
+      return best;
+    }
+    const priority = { '三张': 0, '二七十': 1, '顺子': 2, '绞牌': 3, '对子': 4, '搭子': 5, '散牌': 6 };
+    return solve().groups.sort((a, b) => priority[a.kind] - priority[b.kind] || a.cards[0] - b.cards[0]);
+  }
+  function handPotential(hand) {
+    const cc = counts(hand);
+    let score = 0;
+    for (let c = 0; c < 20; c++) {
+      if (cc[c] >= 2) score += (big(c) ? 9 : 7);
+    }
+    for (const g of SEQUENCES) {
+      const need = counts(g);
+      const have = need.reduce((n, value, c) => n + Math.min(value, cc[c]), 0);
+      if (have >= 2) score += (have === 3 ? 3 : 0.9) + sequenceHu(g) * 0.12;
+    }
+    return score;
+  }
+  function chooseDiscard(hand) {
+    let best = -Infinity;
+    let card = hand[0];
+    for (const c of new Set(hand)) {
+      const rest = hand.slice();
+      remove(rest, c);
+      const score = handPotential(rest);
+      if (score > best) { best = score; card = c; }
+    }
+    return card;
+  }
+  function chooseChi(hand, card, options) {
+    let best = -Infinity, index = -1;
+    options.forEach((plan, i) => {
+      const rest = hand.slice(), need = plan.groups.flat();
+      need.splice(need.indexOf(card), 1);
+      need.forEach(c => remove(rest, c));
+      if (rest.length) remove(rest, chooseDiscard(rest));
+      const score = handPotential(rest) + plan.groups.reduce((n, group) => n + sequenceHu(group), 0) * 2;
+      if (score > best) { best = score; index = i; }
+    });
+    if (index < 0) return -1;
+    const chosen = options[index].groups.flat(), cc = counts(hand);
+    chosen.splice(chosen.indexOf(card), 1);
+    return !options[index].groups.some(group => sequenceHu(group)) && chosen.some(c => cc[c] >= 2) ? -1 : index;
+  }
+  class Game {
+    constructor(options = {}) {
+      this.minimum = [0, 10, 15].includes(Number(options.minimum)) ? Number(options.minimum) : 10;
+      this.dealer = options.dealer ?? 0;
+      this.players = NAMES.map(name => ({ name, hand: [], melds: [], discards: [], discardHistory: [], closed: false, revision: 0, passed: {} }));
+      this.deck = [];
+      for (let c = 0; c < 20; c++) for (let j = 0; j < 4; j++) this.deck.push(c);
+      const random = options.random || Math.random;
+      for (let i = this.deck.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]];
+      }
+      for (let n = 0; n < 20; n++) {
+        for (let offset = 0; offset < 3; offset++) {
+          this.players[(this.dealer + offset) % 3].hand.push(this.deck.pop());
+        }
+      }
+      this.players[this.dealer].hand.push(this.deck.pop());
+      this.players.forEach(p => lockTriples(p));
+      // 第一副四张配一对将；第二副起各多一张，起手多副时从底牌补齐。
+      this.players.forEach((p, i) => {
+        while (physicalSize(p) < waitingSize(p) + Number(i === this.dealer) && this.deck.length) acceptForced(p, this.deck.pop());
+      });
+      this.active = this.dealer;
+      this.phase = 'discard';
+      this.pending = null;
+      this.last = null;
+      this.lastDraw = null;
+      this.drawn = null;
+      this.result = null;
+      this.logs = [];
+      this.turn = 0;
+      this.log('新一局开始，' + NAMES[this.dealer] + '坐庄，先出牌。');
+      this.message = NAMES[this.active] + '出牌';
+    }
+    log(text) { this.logs.unshift(text); this.logs = this.logs.slice(0, 60); }
+    changed(who) {
+      const p = this.players[who];
+      p.revision++;
+      p.passed = {};
+    }
+    isBlocked(who, card) { return this.players[who].passed[card] === this.players[who].revision; }
+    blockedCards(who) { return Array.from({ length: 20 }, (_, c) => c).filter(c => this.isBlocked(who, c)); }
+    recordPassed(exempt = -1) {
+      const pending = this.pending;
+      if (!pending) return;
+      this.players.forEach((p, who) => {
+        if (who !== exempt && !p.closed && p.revision === pending.revisions[who]) p.passed[pending.card] = p.revision;
+      });
+    }
+    selfWin() {
+      if (this.phase === 'drawChoice') {
+        if (this.isBlocked(this.active, this.drawn.card)) return null;
+        const p = this.players[this.active];
+        return winningHand([...p.hand, this.drawn.card], p.melds, this.minimum);
+      }
+      if (this.phase !== 'discard') return null;
+      const p = this.players[this.active];
+      return winningHand(p.hand, p.melds, this.minimum);
+    }
+    draw() {
+      if (this.phase !== 'draw') return false;
+      if (!this.deck.length) {
+        this.phase = 'over';
+        this.result = { winner: null };
+        this.message = '流局 · 牌堆已摸完';
+        this.log('牌堆已摸完，本局流局。');
+        return true;
+      }
+      const p = this.players[this.active];
+      const card = this.deck.pop();
+      this.lastDraw = { player: this.active, card };
+      this.last = null;
+      this.log(p.name + '摸了一张牌' + (this.active === 0 ? '（' + label(card) + '）' : '') + '。');
+      const forced = p.melds.some(m => ['sao', 'peng'].includes(m.type) && m.cards[0] === card) || counts(p.hand)[card] >= 2;
+      if (forced) {
+        const kind = acceptForced(p, card);
+        this.changed(this.active);
+        if (kind) this.log(p.name + ({ sao: '暗起下牌', saochuan: '扫穿下牌', kaiduo: '开舵下牌' }[kind]) + '。');
+        this.afterForced();
+      } else {
+        this.drawn = { player: this.active, card };
+        this.phase = 'drawChoice';
+        this.message = p.name + '选择吃牌下牌或直接打出摸牌';
+      }
+      return true;
+    }
+    afterForced() {
+      const p = this.players[this.active];
+      if (physicalSize(p) <= waitingSize(p)) {
+        this.log(p.name + '第二副起的四张成组，本次不出牌也不摸牌，轮到下家摸牌。');
+        this.nextDraw(this.active);
+      } else {
+        this.phase = 'discard';
+        this.message = p.name + '出牌';
+        if (!p.hand.length && !this.selfWin()) {
+          p.closed = true;
+          this.log(p.name + '已下完全部组合但胡数不足，本局封手，不再摸吃碰。');
+          this.nextDraw(this.active);
+        }
+      }
+    }
+    drawChiOptions() {
+      if (this.phase !== 'drawChoice' || !this.drawn) return [];
+      const p = this.players[this.active];
+      return !this.isBlocked(this.active, this.drawn.card) ? chiPlans(p.hand, this.drawn.card) : [];
+    }
+    keepDraw(option = 0) {
+      if (this.phase !== 'drawChoice' || !this.drawn) return false;
+      const plan = this.drawChiOptions()[option];
+      if (!plan) return false;
+      const p = this.players[this.active];
+      layChi(p, this.drawn.card, plan, 'draw');
+      this.changed(this.active);
+      this.log(p.name + '自摸吃牌，明示下牌：' + plan.groups[0].map(label).join('、') + '。');
+      for (const group of plan.groups.slice(1)) this.log(p.name + '下火：' + group.map(label).join('、') + '。');
+      this.drawn = null;
+      this.phase = 'discard';
+      this.message = p.name + '出牌';
+      return true;
+    }
+    rejectDraw() {
+      if (this.phase !== 'drawChoice' || !this.drawn) return false;
+      const card = this.drawn.card;
+      this.drawn = null;
+      return this.publishDiscard(card);
+    }
+    discard(card) {
+      if (this.phase !== 'discard') return false;
+      const p = this.players[this.active];
+      if (!p.hand.includes(card)) return false;
+      remove(p.hand, card);
+      this.changed(this.active);
+      return this.publishDiscard(card);
+    }
+    publishDiscard(card) {
+      const p = this.players[this.active];
+      p.discards.push(card);
+      p.discardHistory.push({ card, claimed: false });
+      this.last = { from: this.active, card, claimed: false };
+      this.lastDraw = null;
+      this.turn++;
+      this.log(p.name + '打出' + label(card) + '。');
+      const from = this.active;
+      const order = [(from + 1) % 3, (from + 2) % 3];
+      const queue = [];
+      for (const who of order) {
+        const other = this.players[who];
+        if (other.closed || this.isBlocked(who, card)) continue;
+        const win = winningOnCard(other, card, this.minimum);
+        if (win) queue.push({ who, type: 'hu', win });
+      }
+      for (const who of order) {
+        if (this.players[who].closed) continue;
+        const m = this.players[who].melds.findIndex(m => ['sao', 'peng'].includes(m.type) && m.cards[0] === card);
+        if (m >= 0 || counts(this.players[who].hand)[card] === 3) queue.push({ who, type: 'kaiduo', meld: m });
+      }
+      for (const who of order) {
+        if (!this.players[who].closed && !this.isBlocked(who, card) && this.players[who].hand.length > 2 && counts(this.players[who].hand)[card] === 2) queue.push({ who, type: 'peng' });
+      }
+      const who = order[0];
+      const options = !this.players[who].closed && !this.isBlocked(who, card) ? chiPlans(this.players[who].hand, card) : [];
+      if (options.length) queue.push({ who, type: 'chi', options });
+      this.pending = { from, card, queue, index: 0, revisions: this.players.map(p => p.revision) };
+      this.phase = 'claim';
+      this.nextClaim();
+      return true;
+    }
+    nextClaim() {
+      const p = this.pending;
+      if (p.index >= p.queue.length) {
+        const from = p.from;
+        this.recordPassed();
+        this.pending = null;
+        this.nextDraw(from);
+        return;
+      }
+      const offer = p.queue[p.index];
+      this.message = '等待' + NAMES[offer.who] + '回应';
+    }
+    nextDraw(from) {
+      for (let offset = 1; offset <= 3; offset++) {
+        const who = (from + offset) % 3;
+        if (this.players[who].closed) continue;
+        this.active = who;
+        this.phase = 'draw';
+        this.message = NAMES[who] + '摸牌';
+        return;
+      }
+      this.phase = 'over';
+      this.result = { winner: null, reason: 'closed' };
+      this.message = '流局 · 所有人均已封手';
+      this.log('所有人均已封手，本局流局。');
+    }
+    offer() { return this.phase === 'claim' ? this.pending.queue[this.pending.index] : null; }
+    takeDiscard(from, who, action) {
+      const p = this.players[from];
+      p.discards.pop();
+      const entry = p.discardHistory[p.discardHistory.length - 1];
+      if (entry) Object.assign(entry, { claimed: true, claimedBy: who, action });
+    }
+    respond(action, option = 0) {
+      const offer = this.offer();
+      if (!offer) return false;
+      const pending = this.pending;
+      if (action === 'pass') {
+        if (offer.type === 'kaiduo') return false;
+        pending.index++;
+        this.nextClaim();
+        return true;
+      }
+      if (action !== offer.type) return false;
+      const player = this.players[offer.who];
+      if (action === 'hu') {
+        this.recordPassed(offer.who);
+        this.takeDiscard(pending.from, offer.who, 'hu');
+        if (offer.win.upgrade !== undefined) {
+          const m = player.melds[offer.win.upgrade];
+          m.type = 'kaiduo';
+          m.cards.push(pending.card);
+        } else if (offer.win.fromHand) {
+          for (let i = 0; i < 3; i++) remove(player.hand, pending.card);
+          player.melds.push({ type: 'kaiduo', cards: Array(4).fill(pending.card) });
+        } else player.hand.push(pending.card);
+        player.hand.sort((a, b) => a - b);
+        this.changed(offer.who);
+        this.last.claimed = true;
+        this.finish(offer.who, offer.win, '接炮');
+        return true;
+      }
+      if (action === 'kaiduo') {
+        this.recordPassed(offer.who);
+        if (offer.meld >= 0) {
+          const m = player.melds[offer.meld];
+          m.type = 'kaiduo';
+          m.cards.push(pending.card);
+        } else {
+          for (let i = 0; i < 3; i++) remove(player.hand, pending.card);
+          player.melds.push({ type: 'kaiduo', cards: Array(4).fill(pending.card) });
+        }
+        this.takeDiscard(pending.from, offer.who, 'kaiduo');
+        this.last.claimed = true;
+        this.active = offer.who;
+        this.changed(offer.who);
+        this.log(player.name + '开舵：' + label(pending.card) + '四张。');
+        this.pending = null;
+        this.lastDraw = null;
+        this.afterForced();
+        return true;
+      }
+      const plan = action === 'peng' ? { groups: [[pending.card, pending.card, pending.card]] } : offer.options[option];
+      if (!plan) return false;
+      this.recordPassed(offer.who);
+      if (action === 'peng') {
+        remove(player.hand, pending.card);
+        remove(player.hand, pending.card);
+        player.melds.push({ type: 'peng', cards: plan.groups[0] });
+      } else layChi(player, pending.card, plan, 'discard');
+      this.changed(offer.who);
+      this.takeDiscard(pending.from, offer.who, action);
+      this.last.claimed = true;
+      this.log(player.name + (action === 'peng' ? '碰' : '吃') + '：' + plan.groups[0].map(label).join('、') + '。');
+      for (const group of plan.groups.slice(1)) this.log(player.name + '下火：' + group.map(label).join('、') + '。');
+      this.active = offer.who;
+      this.pending = null;
+      this.lastDraw = null;
+      this.phase = 'discard';
+      this.message = player.name + '出牌';
+      return true;
+    }
+    hu() {
+      const win = this.selfWin();
+      if (!win) return false;
+      if (this.phase === 'drawChoice') {
+        this.players[this.active].hand.push(this.drawn.card);
+        this.players[this.active].hand.sort((a, b) => a - b);
+        this.changed(this.active);
+        this.drawn = null;
+      }
+      const how = this.lastDraw ? '自摸' : (this.turn === 0 ? '起手胡' : '胡牌');
+      this.finish(this.active, win, how);
+      return true;
+    }
+    finish(winner, win, how) {
+      this.result = { winner, hu: win.hu, groups: win.groups, how };
+      this.phase = 'over';
+      this.pending = null;
+      this.message = NAMES[winner] + '胡牌 · ' + win.hu + '胡';
+      this.log(NAMES[winner] + how + '，共' + win.hu + '胡。本局结束。');
+    }
+    // 只执行一步，界面负责节奏；电脑出牌策略只读取自己的手牌。
+    stepBot() {
+      const offer = this.offer();
+      if (offer) {
+        if (offer.who === 0) return false;
+        if (offer.type !== 'chi') return this.respond(offer.type);
+        const index = chooseChi(this.players[offer.who].hand, this.pending.card, offer.options);
+        return index < 0 ? this.respond('pass') : this.respond('chi', index);
+      }
+      if (this.active === 0 || this.phase === 'over') return false;
+      if (this.phase === 'draw') return this.draw();
+      if (this.phase === 'drawChoice') {
+        if (this.selfWin()) return this.hu();
+        const index = chooseChi(this.players[this.active].hand, this.drawn.card, this.drawChiOptions());
+        return index < 0 ? this.rejectDraw() : this.keepDraw(index);
+      }
+      if (this.phase === 'discard') {
+        if (this.selfWin()) return this.hu();
+        return this.discard(chooseDiscard(this.players[this.active].hand));
+      }
+      return false;
+    }
+  }
+  return { Game, rank, big, face, label, sorted, counts, chiOptions, chiPlans, meldHu, sequenceHu, winningHand, chooseDiscard, handPotential, arrangeHand, quadCount, waitingSize, physicalSize, NAMES };
+});

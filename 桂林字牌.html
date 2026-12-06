@@ -1,0 +1,1547 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>桂林字牌 · 离线基础版</title>
+  <style>
+:root { font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; color: #253d38; background: #f3f2ec; font-synthesis: none; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, select { font: inherit; }
+button, summary, select { cursor: pointer; }
+button { border: 0; border-radius: 8px; padding: 10px 20px; background: #246754; color: white; font-weight: 600; transition: transform .12s, background .12s; }
+button:hover:not(:disabled) { background: #194e3f; }
+button:disabled { cursor: default; opacity: .45; }
+button:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid #dc9c3e; outline-offset: 4px; }
+button.secondary { background: #e6ede7; color: #305b4c; }
+button.secondary:hover { background: #d5e1d7; }
+button.hu { background: #ae4934; }
+a { color: #236953; text-underline-offset: 3px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 28px; letter-spacing: .04em; margin-top: 4px; }
+h1 span { font-size: 13px; font-weight: 500; letter-spacing: 0; color: #718078; margin-left: 8px; }
+h2 { font-size: 15px; }
+h2 small { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 400; color: #7a847d; }
+.app { max-width: 1240px; padding: 28px 26px 20px; margin: auto; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.eyebrow { font-size: 11px; color: #7a847d; letter-spacing: .15em; }
+.settings { display: flex; align-items: center; gap: 13px; font-size: 12px; flex-wrap: wrap; }
+.settings label { display: flex; align-items: center; gap: 7px; }
+select { border: 1px solid #d4dbd2; border-radius: 6px; padding: 7px; color: #344d42; background: #fbfcf7; }
+.notice { margin: 20px 0 14px; font-size: 12px; line-height: 1.8; color: #788071; }
+.notice a { white-space: nowrap; margin-left: 6px; }
+.table { padding: 22px 25px 20px; border-radius: 18px; background: #214e43; color: #eff3e9; box-shadow: 0 7px 24px #163b2810; }
+.opponents { display: grid; grid-template-columns: 1fr 100px 1fr; gap: 20px; align-items: start; }
+.opponent { min-height: 105px; padding: 13px 15px; background: #ffffff09; border: 1px solid #ffffff16; border-radius: 10px; }
+.opponent .meld { flex-wrap: wrap; max-width: 100%; }
+.opponent.active { border-color: #dfc786; background: #ffffff0d; }
+.player-title { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; font-weight: 600; }
+.player-title small { font-size: 11px; color: #bdd0bf; font-weight: 400; }
+.dealer-badge { color: #ead390; border: 1px solid #ead39070; border-radius: 3px; padding: 1px 4px; font-size: 10px; }
+.deck { display: flex; flex-direction: column; text-align: center; gap: 2px; padding: 8px 0; }
+.deck > span:first-child { font: 36px Georgia, serif; color: #e2cd92; }
+.deck > span:nth-child(2) { font-size: 11px; color: #c0cebb; }
+.deck small { margin-top: 8px; font-size: 11px; color: #bbc7b8; }
+.center { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 14px 0; }
+.turn-status { font-size: 17px; font-weight: 600; letter-spacing: .04em; text-align: center; }
+.player-current { display: flex; align-items: center; gap: 12px; min-height: 64px; margin-top: 8px; padding: 4px 0; }
+.player-current[data-event] { border-left: 2px solid #dfc786; padding-left: 10px; }
+.current-caption { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #e6e9d4; }
+.current-caption strong { font-size: 12px; font-weight: 500; }
+.current-caption small { font-size: 10px; color: #b5cbb7; }
+.player-current .tile { width: 38px; height: 56px; }
+.player-current .tile .num { font-size: 25px; }
+.self-topline { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 5px; }
+.self-topline .player-current { min-width: 130px; margin-top: 0; }
+.self-topline .self-melds { flex: 1; min-width: 0; margin: 0; }
+#card-motion-layer { position: fixed; inset: 0; z-index: 10000; pointer-events: none; overflow: hidden; }
+.flying-card { position: absolute; left: 0; top: 0; width: 42px; height: 66px; box-shadow: 0 6px 18px #102a3470; will-change: transform; }
+.incoming-tile { visibility: hidden; }
+.meld.receiving { border-radius: 5px; outline: 2px solid #ead390; outline-offset: 4px; }
+.flow { font-size: 10px; color: #c1d2c0; opacity: .8; }
+.self { border-top: 1px solid #ffffff22; padding-top: 15px; }
+.self-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 11px; font-size: 11px; color: #d4dfcc; }
+.self-heading h2 { color: #f3f5ea; }
+#hand-count { font-size: 11px; font-weight: 400; color: #b2c6b3; margin-left: 6px; }
+.hand { display: flex; align-items: end; gap: 5px; flex-wrap: wrap; padding: 10px 1px 8px; min-height: 89px; }
+.hand .tile:disabled { opacity: 1; }
+.hand-card { display: inline-flex; flex: 0 0 auto; user-select: none; cursor: grab; }
+.hand-card > .tile:disabled { pointer-events: none; }
+.hand-card:active { cursor: grabbing; }
+.tile { background: #fffdf0; color: #293e38; border: 1px solid #e4dec4; border-radius: 5px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; width: 42px; height: 66px; padding: 3px; box-shadow: 0 3px 0 #ccc3a5; line-height: 1; gap: 3px; }
+.tile .suit { font-size: 10px; font-weight: 500; opacity: .8; }
+.tile .num { font-size: 27px; font-weight: 700; font-family: Georgia, "Microsoft YaHei", serif; }
+.tile.red { color: #b74636; }
+.tile.big { background: #f2e7c8; border-color: #d9c99d; }
+button.tile:hover:not(:disabled) { background: #fff9d6; color: inherit; transform: translateY(-3px); }
+button.tile.red:hover:not(:disabled) { color: #b74636; }
+button.tile.selected { transform: translateY(-9px); outline: 2px solid #efc65f; outline-offset: 1px; background: #fff5c3; }
+.tile.drawn::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: #30775f; position: absolute; bottom: 3px; }
+.tile.drawn { position: relative; }
+.melds { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 10px; }
+.meld { display: flex; gap: 2px; align-items: center; }
+.meld-label { font-size: 10px; color: #c5d1bd; margin-right: 2px; }
+.meld .tile, .mini .tile { width: 24px; height: 35px; gap: 1px; border-radius: 3px; box-shadow: 0 2px 0 #b3aa8c; }
+.meld .tile .num, .mini .tile .num { font-size: 16px; }
+.meld .tile .suit, .mini .tile .suit { font-size: 8px; }
+.tile.hidden-tile { background: #577265; color: #d0ddcc; border: 1px solid #779083; box-shadow: 0 2px 0 #193d32; }
+.hidden-tile .num { font: 14px "Microsoft YaHei", sans-serif !important; }
+.melds:empty { display: none; }
+.self-melds { margin: 0 0 4px; }
+.hand-tools { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-top: 12px; font-size: 11px; color: #c3d1bc; }
+.hand-tools button { padding: 5px 10px; border: 1px solid #ffffff35; background: #ffffff0b; color: #e5eddf; font-size: 11px; font-weight: 400; }
+.hand-tools button[aria-pressed="true"] { background: #e9ddb4; color: #314f40; border-color: #e9ddb4; }
+.hand-tools small { font-size: 10px; opacity: .8; }
+.passed-cards { margin-top: 9px; color: #ead49e; font-size: 11px; line-height: 1.9; }
+.hand-group { display: flex; gap: 3px; position: relative; padding: 23px 5px 5px; border-radius: 6px; background: #ffffff0b; margin-right: 3px; }
+.hand-group-label { position: absolute; top: 4px; left: 5px; width: calc(100% - 10px); font-size: 10px; color: #d0ddc8; cursor: grab; user-select: none; }
+.hand-group-label:focus-visible { outline: 2px solid #ead390; outline-offset: 2px; }
+.hand-group-label:active { cursor: grabbing; }
+.hand-dropzone { border: 1px dashed #b9cfaa66; border-radius: 7px; padding: 9px 12px; color: #becdb4; font-size: 11px; line-height: 1.7; margin-top: 8px; }
+.drag-source { opacity: .45; }
+.drop-target { outline: 2px solid #efce76; outline-offset: 2px; background: #ffffff16; }
+.drop-before { box-shadow: -4px 0 0 #efce76; }
+.manual-layout .hand-group { border: 1px solid #e0d19733; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+#fireworks { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9000; pointer-events: none; }
+#win-celebration { position: fixed; left: 50%; top: 17%; transform: translateX(-50%); z-index: 9001; pointer-events: none; text-align: center; color: #ffedb2; text-shadow: 0 2px 18px #153b2e, 0 0 12px #684821; background: #193e36eb; border: 1px solid #eed58b88; border-radius: 15px; padding: 18px 32px; animation: win-banner 2.9s ease both; }
+#win-celebration strong { display: block; font-size: clamp(24px, 4vw, 40px); letter-spacing: .12em; white-space: nowrap; }
+#win-celebration span { display: block; font-size: 18px; margin-top: 7px; color: #eed8a2; }
+#win-celebration.quiet { animation: none; }
+@keyframes win-banner { 0% { opacity: 0; translate: 0 8px; } 12%, 80% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -5px; } }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 42px; align-items: center; margin-top: 12px; }
+.actions button { background: #f3e5b3; color: #354c3b; min-width: 94px; }
+.actions button:hover:not(:disabled) { background: #fff0bd; }
+.actions button.secondary { background: #ffffff16; color: #e2eada; border: 1px solid #ffffff29; }
+.actions button.hu { background: #bd593e; color: #fff8df; }
+.actions .waiting { color: #b9cdbb; font-size: 13px; }
+.hint { min-height: 22px; margin-top: 11px; text-align: center; font-size: 11px; line-height: 1.8; color: #bacbb6; }
+.below { margin-top: 17px; }
+.panel { border: 1px solid #e0e3d9; border-radius: 11px; padding: 18px; background: #fcfcf7; }
+.discard-row { display: flex; gap: 9px; margin-top: 13px; align-items: start; }
+.discard-name { min-width: 44px; font-size: 11px; color: #798378; padding-top: 9px; }
+.discard-cards { display: flex; flex-wrap: wrap; gap: 4px; }
+.player-discards { border-top: 1px solid #ffffff22; margin-top: 13px; padding-top: 10px; }
+.discard-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; font-size: 11px; color: #c8d6c1; margin-bottom: 8px; }
+.discard-title small { font-size: 10px; color: #adbfaa; }
+.player-discards .empty { color: #adc0aa; padding: 2px 0; }
+.player-discards .tile.claimed { opacity: .55; border-style: dashed; box-shadow: none; }
+.empty { font-size: 11px; color: #a4a99c; padding: 9px 0; }
+.logs { padding: 0 0 0 21px; margin: 12px 0 0; height: 164px; overflow: auto; color: #677468; font-size: 12px; line-height: 1.9; }
+.logs li::marker { color: #b6bdaf; font-size: 10px; }
+.logs li:first-child { color: #305f49; }
+.rules { margin-top: 16px; font-size: 12px; line-height: 1.95; color: #6e796d; }
+.rules summary { font-weight: 600; font-size: 14px; color: #3e5948; }
+.rules p { margin-top: 12px; }
+.rules ul { padding-left: 22px; }
+.rules li { margin: 6px 0; }
+footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px; line-height: 1.9; }
+.result { margin-top: 16px; padding: 20px; background: #fcf5de; border: 1px solid #e3d6aa; border-radius: 11px; }
+.result h2 { font-size: 20px; color: #795b2b; }
+.result p { font-size: 12px; line-height: 1.9; color: #827454; margin-top: 8px; }
+.result .melds { margin-top: 14px; }
+.result .meld-label { color: #827454; }
+.reveal { margin-top: 14px; }
+.reveal h3 { font-size: 12px; font-weight: 500; margin: 0 0 6px; }
+.reveal .discard-cards { margin-top: 8px; }
+[hidden] { display: none !important; }
+@media (max-width: 800px) {
+  .header { align-items: start; flex-direction: column; gap: 13px; }
+  .app { padding: 18px 12px; }
+  .table { padding: 14px 12px; }
+  .opponents { gap: 8px; grid-template-columns: 1fr 58px 1fr; }
+  .opponent { padding: 10px 8px; }
+  .opponent .meld-label { flex-basis: 100%; }
+  .deck > span:first-child { font-size: 29px; }
+  .below { grid-template-columns: 1fr; }
+  .hand { gap: 5px; }
+  .hand .tile { width: 36px; height: 59px; }
+  .hand .tile .num { font-size: 25px; }
+  h1 { font-size: 25px; }
+  h1 span { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }
+
+</style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div><div class="eyebrow">本地离线 · 三人对局</div><h1>桂林字牌 <span>数字基础版</span></h1></div>
+      <div class="settings">
+        <label>起胡 <select id="minimum"><option value="10">10 胡</option><option value="15">15 胡</option><option value="0">不限胡数（练习）</option></select></label>
+        <label>电脑速度 <select id="speed"><option value="2000">正常（1.2～2.8秒）</option><option value="700">快速（0.4～1秒）</option><option value="3500">慢速（2.1～4.9秒）</option></select></label>
+        <label>动画效果 <select id="motion"><option value="on">开启</option><option value="auto">跟随系统</option><option value="off">关闭</option></select></label>
+        <button id="new-game" class="secondary">重新发牌</button>
+      </div>
+    </header>
+
+    <div class="notice">支持未变手牌的过牌限制与连续下火。吃牌须明示，暗起自动下牌；摸牌不能留作散牌。<a href="#rules">查看规则</a></div>
+
+    <section class="table" aria-label="牌桌">
+      <div class="opponents">
+        <section class="opponent" id="player-2" aria-label="电脑乙"></section>
+        <div class="deck"><span id="deck-count">19</span><span>张底牌</span><small id="dealer-label">你坐庄</small></div>
+        <section class="opponent" id="player-1" aria-label="电脑甲"></section>
+      </div>
+      <div class="center">
+        <div class="turn-status" id="status" role="status" aria-live="polite"></div>
+        <div class="flow">出牌方向：你 → 电脑甲 → 电脑乙 → 你</div>
+      </div>
+      <section class="self" aria-label="你的牌">
+        <div class="self-heading"><h2>你的手牌 <span id="hand-count"></span></h2><div id="self-score"></div></div>
+        <div class="self-topline"><div id="self-current"></div><div class="melds self-melds" id="self-melds"></div></div>
+        <div class="hand-tools" aria-label="理牌方式"><span>理牌</span><button id="sort-size" aria-pressed="true">大小排序</button><button id="sort-groups" aria-pressed="false">组合理牌</button><button id="sort-manual" aria-pressed="false">手动理牌</button><small>拖动牌来调整组合；拖动组名来换位。仅整理显示。</small></div>
+        <div id="passed-cards" class="passed-cards" hidden></div>
+        <div class="hand" id="hand" aria-label="手牌，点击选择要打出的牌"></div>
+        <div id="hand-dropzone" class="hand-dropzone">拖一张手牌到这里，新建组合；拖一整组到这里，移到最后。</div>
+        <div id="layout-status" class="sr-only" role="status" aria-live="polite"></div>
+        <div class="actions" id="actions"></div>
+        <div class="hint" id="hint"></div>
+        <div id="self-discards"></div>
+      </section>
+    </section>
+
+    <section id="result" class="result" hidden aria-live="polite"></section>
+
+    <div class="below">
+      <section class="panel"><h2>牌局记录</h2><ol id="logs" class="logs"></ol></section>
+    </div>
+
+    <details id="rules" class="panel rules">
+      <summary>本版规则与操作说明</summary>
+      <p>这是一份可玩的桂林字牌简化原型，部分摸牌与响应流程有所简化，不用于判断完整地方规则。</p>
+      <ul>
+        <li><strong>牌与发牌：</strong>小字用阿拉伯数字 1～10，大字用汉字壹、贰、叁、肆、伍、陆、柒、捌、玖、拾，各四张，共 80 张。三人对局，庄家 21 张，其余各 20 张，底牌通常 19 张。起手多副四张时补齐相应张数。第一局你坐庄，之后轮流坐庄。</li>
+        <li><strong>摸牌与出牌：</strong>点击“摸一张”后，新牌单独显示。若能吃，选择“吃并下牌”的完整方案，吃牌与需要下火的组合一起明示，再出一张手牌。也可选“不要，直接打出”，原手牌不变。摸牌不能自由收作散牌。暗起、扫穿、开舵自动下牌；可胡时显示“胡”。出手牌可点选后打出，或双击直接打出。</li>
+        <li><strong>理牌与拖动：</strong>“大小排序”按大小与数值排列，“组合理牌”自动归拢顺子、对子等。可直接拖动单张到其他牌前调整顺序，或拖进某个组合；拖到下方虚线区会新建组合。拖动组名可移动整组，拖到虚线区则移到最后。组名获得焦点后也可按左右箭头换位。拖动后自动进入“手动理牌”，吃碰或出牌后保留剩余分组；自动理牌按钮会重新整理。所有理牌只调整显示，不算实际下牌，不解除过牌限制。</li>
+        <li><strong>吃与下火：</strong>可吃自己的摸牌或上家打出的牌，支持同大小连续三张、二七十、同数绞牌。吃后手中若还有与来牌完全相同的牌，必须将其另配两张组成合法吃牌一起下火；若还有同牌则继续下火。全部组合一起明示下牌并锁定，之后出一张散牌。配不齐下火、或下完无牌可出时不能吃；若直接成胡则走胡牌入口。主吃本身已用掉原同牌时，不重复下火。</li>
+        <li><strong>过牌限制：</strong>自己或别人打出某张牌，自己当次没有吃、碰、胡，就记住这张牌；自己的手牌未实际变化前，后续同牌不能吃、碰、胡，自摸吃与自摸胡也受限。实际出手牌、吃碰下牌、暗起或四张升级后解除旧限制；新打出的牌会重新记住。理牌、等待、摸牌后直接打出，都不解除限制。暗起和四张成组仍按强制规则处理。限制牌仅在自己的手牌区提示。</li>
+        <li><strong>碰与暗起：</strong>手上两张相同牌可碰他人打出的第三张；起手或自摸凑三张自动暗起（扫），三张必须移到下牌区。自己能看见牌面，另外两家只看到三张暗牌，结束后公开。扫穿同样隐藏牌面。下牌后不能拆开。最后两张散牌不再吃碰；最后三张仍须暗起，若七组全下完却不足起胡数，本版标为封手，该家本局不再摸吃碰，由其他人继续。</li>
+        <li><strong>四张同牌：</strong>起手四张一起扫穿，不再拆成三张与散牌。已扫三张再自摸第四张自动扫穿；已碰三张自摸第四张，或已有扫/碰遇别人打出的第四张，开舵。第一副四张正常出牌；第二副及以后成组时，本家不再出牌，也不继续摸牌，直接轮到下家摸牌。起手第二副起各补一张，若补牌又产生四张则继续处理。</li>
+        <li><strong>各家已出牌：</strong>每家牌区下方单独列出该家本局打出的所有牌，按出牌顺序排列。被吃、碰、开舵或胡取走的牌仍保留记录，以虚线和淡色标记；移到牌上可查看由谁取走。这是出牌记录，虚线牌不计入桌面剩余弃牌。</li>
+        <li><strong>出牌位置与动画：</strong>当前出牌与待处理摸牌显示在对应玩家自家，桌面中间只显示回合状态。吃、碰、开舵或接炮时，来牌从出牌者飞入接牌者牌区；自摸吃牌也会移入本家组合区。移动时暂不能重复操作。</li>
+        <li><strong>胡牌烟花：</strong>任意一家胡牌后，字牌就位后播放短暂烟花，并显示胡牌者与胡数；流局不放烟花。特效不挡住操作，点“下一局”会立即清理。顶部“动画效果”可开启、关闭或跟随系统；跟随系统时尊重“减少动态效果”，只显示简洁胡牌提示。</li>
+        <li><strong>胡：</strong>共七组；没有四张组时全部为三张组，有四张组时须含一对将。第一副四张与将抵消张数，第二副起每副多一张。达到起胡数即可胡。别人出牌的响应顺序是胡 → 开舵 → 碰 → 下家吃；两家同时可胡时，沿出牌方向靠近出牌者优先。</li>
+        <li><strong>胡数：</strong>小碰 1、大碰 3；小扫/暗刻 3、大扫/暗刻 6；小扫穿 9、大扫穿 12；小开舵 6、大开舵 9；小一二三/二七十 3，对应大字 6；其他顺子、绞牌和将 0。胡牌取合法分组的最高胡数。</li>
+        <li><strong>简化项：</strong>摸牌在本人选择或强制成组后处理，不进行全桌争取公开摸牌；未实现醒牌、特殊胡法与完整结算。接炮牌在本版剩余手牌分组中，未完全区分明暗来源。本版采用上面明确列出的四张与将牌流程，地方细则可继续调整。</li>
+        <li><strong>电脑：</strong>使用保留对子与相邻牌的基础策略，不查看你的手牌。流局没有输赢积分，暂只显示本局胡数。</li>
+      </ul>
+      <p>全程无需联网、账号或安装。设置中的起胡数从下一局生效。电脑每次行动采用随机延迟，默认正常速度为 1.2～2.8 秒，可随时切换快慢，立即生效。</p>
+    </details>
+    <footer>桂林字牌 · 离线基础版 v0.7　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
+  </main>
+  <div id="card-motion-layer" aria-hidden="true"></div>
+  <canvas id="fireworks" aria-hidden="true" hidden></canvas>
+  <div id="win-celebration" aria-hidden="true" hidden></div>
+  <noscript>此游戏需要启用浏览器 JavaScript。请用 Edge、Chrome 或 Firefox 打开本地 index.html。</noscript>
+<script>
+/* 桂林字牌基础版：纯本地规则与牌局引擎，无外部依赖。 */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.Zipai = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const NAMES = ['你', '电脑甲', '电脑乙'];
+  const rank = c => c % 10 + 1;
+  const big = c => c >= 10;
+  const face = c => big(c) ? '壹贰叁肆伍陆柒捌玖拾'[c % 10] : String(rank(c));
+  const label = c => (big(c) ? '大' : '小') + face(c);
+  const sorted = cards => cards.slice().sort((a, b) => a - b);
+  function counts(cards) {
+    const out = Array(20).fill(0);
+    cards.forEach(c => out[c]++);
+    return out;
+  }
+  function remove(cards, card) {
+    const index = cards.indexOf(card);
+    if (index < 0) throw new Error('牌不在手中：' + label(card));
+    cards.splice(index, 1);
+  }
+  function sequenceHu(cards) {
+    const a = sorted(cards);
+    if (a.every(c => big(c) === big(a[0]))) {
+      const r = a.map(rank).join(',');
+      if (r === '1,2,3' || r === '2,7,10') return big(a[0]) ? 6 : 3;
+    }
+    return 0;
+  }
+  // 不含刻子：同大小连续数、二七十、同数大小字搭配（绞牌）。
+  const SEQUENCES = [];
+  for (let suit = 0; suit < 2; suit++) {
+    for (let start = 0; start < 8; start++) {
+      SEQUENCES.push([start + suit * 10, start + 1 + suit * 10, start + 2 + suit * 10]);
+    }
+    SEQUENCES.push([1 + suit * 10, 6 + suit * 10, 9 + suit * 10]);
+  }
+  for (let n = 0; n < 10; n++) {
+    SEQUENCES.push([n, n, n + 10], [n, n + 10, n + 10]);
+  }
+  function chiOptions(hand, card) {
+    const available = counts(hand);
+    return SEQUENCES.filter(group => {
+      if (!group.includes(card)) return false;
+      const needed = group.slice();
+      needed.splice(needed.indexOf(card), 1);
+      const need = counts(needed);
+      return need.every((n, i) => n <= available[i]);
+    }).map(group => group.slice());
+  }
+  // 一次吃牌的完整方案：主吃消耗外来牌，余下同牌须逐组下火。
+  function chiPlans(hand, card) {
+    const plans = [], seen = new Set();
+    function finish(rest, groups) {
+      if (!rest.includes(card)) {
+        if (!rest.length) return; // 下完后仍须有一张散牌可打；直接成胡走胡牌入口。
+        const fires = groups.slice(1).sort((a, b) => a.join(',').localeCompare(b.join(',')));
+        const all = [groups[0], ...fires];
+        const key = all.map(g => g.join(',')).join('|');
+        if (!seen.has(key)) { seen.add(key); plans.push({ groups: all }); }
+        return;
+      }
+      for (const group of SEQUENCES.filter(g => g.includes(card))) {
+        const need = counts(group), available = counts(rest);
+        if (need.some((n, i) => n > available[i])) continue;
+        const next = rest.slice();
+        group.forEach(c => remove(next, c));
+        finish(next, [...groups, group.slice()]);
+      }
+    }
+    for (const group of chiOptions(hand, card)) {
+      const rest = hand.slice(), needed = group.slice();
+      needed.splice(needed.indexOf(card), 1);
+      needed.forEach(c => remove(rest, c));
+      finish(rest, [group]);
+    }
+    return plans;
+  }
+  function layChi(player, card, plan, source) {
+    const needed = plan.groups.flat();
+    needed.splice(needed.indexOf(card), 1);
+    needed.forEach(c => remove(player.hand, c));
+    plan.groups.forEach((group, index) => player.melds.push({ type: 'chi', cards: sorted(group), ...(source === 'draw' ? { source } : {}), ...(index ? { fire: true } : {}) }));
+  }
+  function meldHu(meld) {
+    if (meld.type === 'saochuan') return big(meld.cards[0]) ? 12 : 9;
+    if (meld.type === 'kaiduo') return big(meld.cards[0]) ? 9 : 6;
+    if (meld.type === 'peng') return big(meld.cards[0]) ? 3 : 1;
+    if (meld.type === 'sao') return big(meld.cards[0]) ? 6 : 3;
+    return sequenceHu(meld.cards);
+  }
+  // 对剩余手牌完整分解，取胡数最高的合法组合，而非贪心取第一个组合。
+  function winningHand(hand, melds = [], minimum = 10) {
+    const quads = quadCount(melds);
+    if (melds.length > 7 || hand.length + melds.reduce((n, m) => n + m.cards.length, 0) !== 21 + Math.max(0, quads - 1)) return null;
+    const cc = counts(hand);
+    const memo = new Map();
+    function solve(pairNeeded) {
+      const key = cc.join('') + ':' + pairNeeded;
+      if (memo.has(key)) return memo.get(key);
+      const first = cc.findIndex(n => n > 0);
+      if (first < 0) return pairNeeded ? null : { hu: 0, groups: [] };
+      let best = null;
+      const candidates = SEQUENCES.filter(g => g.includes(first));
+      if (cc[first] >= 3) candidates.unshift([first, first, first]);
+      if (pairNeeded && cc[first] >= 2) candidates.unshift([first, first]);
+      for (const g of candidates) {
+        const need = counts(g);
+        if (need.some((n, i) => n > cc[i])) continue;
+        g.forEach(c => cc[c]--);
+        const tail = solve(pairNeeded && g.length !== 2);
+        g.forEach(c => cc[c]++);
+        if (!tail) continue;
+        const triple = g.length === 3 && g[0] === g[1] && g[1] === g[2];
+        const points = triple ? (big(g[0]) ? 6 : 3) : sequenceHu(g);
+        if (!best || points + tail.hu > best.hu) {
+          best = { hu: points + tail.hu, groups: [g.slice(), ...tail.groups] };
+        }
+      }
+      memo.set(key, best);
+      return best;
+    }
+    const result = solve(quads > 0);
+    if (!result || result.groups.length + melds.length !== 7) return null;
+    const hu = result.hu + melds.reduce((sum, m) => sum + meldHu(m), 0);
+    return hu >= minimum ? { hu, groups: result.groups } : null;
+  }
+  const quadCount = melds => melds.filter(m => m.cards.length === 4).length;
+  const waitingSize = player => 20 + Math.max(0, quadCount(player.melds) - 1);
+  const physicalSize = player => player.hand.length + player.melds.reduce((n, m) => n + m.cards.length, 0);
+  function lockTriples(player) {
+    const cc = counts(player.hand);
+    for (let c = 0; c < 20; c++) {
+      if (cc[c] >= 3) {
+        const size = cc[c] === 4 ? 4 : 3;
+        for (let i = 0; i < size; i++) remove(player.hand, c);
+        player.melds.push({ type: size === 4 ? 'saochuan' : 'sao', cards: Array(size).fill(c) });
+      }
+    }
+    player.hand.sort((a, b) => a - b);
+  }
+  function acceptForced(player, card) {
+    const previous = player.melds.find(m => ['sao', 'peng'].includes(m.type) && m.cards[0] === card);
+    if (previous) {
+      previous.type = previous.type === 'sao' ? 'saochuan' : 'kaiduo';
+      previous.cards.push(card);
+      return previous.type;
+    }
+    const before = player.melds.length;
+    player.hand.push(card);
+    lockTriples(player);
+    return player.melds.length > before ? player.melds[player.melds.length - 1].type : null;
+  }
+  function winningOnCard(player, card, minimum) {
+    const upgraded = player.melds.findIndex(m => ['sao', 'peng'].includes(m.type) && m.cards[0] === card);
+    if (upgraded < 0) {
+      if (counts(player.hand)[card] === 3) {
+        const hand = player.hand.filter(c => c !== card);
+        const win = winningHand(hand, [...player.melds, { type: 'kaiduo', cards: Array(4).fill(card) }], minimum);
+        return win ? { ...win, fromHand: true } : null;
+      }
+      return winningHand([...player.hand, card], player.melds, minimum);
+    }
+    const melds = player.melds.map(m => ({ type: m.type, cards: m.cards.slice() }));
+    melds[upgraded].type = 'kaiduo';
+    melds[upgraded].cards.push(card);
+    const win = winningHand(player.hand, melds, minimum);
+    return win ? { ...win, upgrade: upgraded } : null;
+  }
+  // 仅供显示的理牌：完整组合、对子、搭子、散牌；不锁定或移走手牌。
+  function arrangeHand(hand) {
+    const cc = counts(hand), memo = new Map();
+    function solve() {
+      const key = cc.join('');
+      if (memo.has(key)) return memo.get(key);
+      const first = cc.findIndex(n => n > 0);
+      if (first < 0) return { score: 0, groups: [] };
+      const options = [{ cards: [first], kind: '散牌', score: 0 }];
+      if (cc[first] >= 2) options.push({ cards: [first, first], kind: '对子', score: 5 });
+      if (cc[first] >= 3) options.push({ cards: [first, first, first], kind: '三张', score: 12 });
+      for (const g of SEQUENCES.filter(g => g.includes(first))) {
+        options.push({ cards: g, kind: new Set(g.map(rank)).size === 1 ? '绞牌' : (g.map(rank).join() === '2,7,10' ? '二七十' : '顺子'), score: 9 + sequenceHu(g) * 0.4 });
+        for (const c of new Set(g)) if (c !== first) options.push({ cards: sorted([first, c]), kind: '搭子', score: 2 });
+      }
+      let best = null;
+      for (const option of options) {
+        const need = counts(option.cards);
+        if (need.some((n, i) => n > cc[i])) continue;
+        option.cards.forEach(c => cc[c]--);
+        const tail = solve();
+        option.cards.forEach(c => cc[c]++);
+        const score = option.score + tail.score;
+        if (!best || score > best.score) best = { score, groups: [{ kind: option.kind, cards: option.cards.slice() }, ...tail.groups] };
+      }
+      memo.set(key, best);
+      return best;
+    }
+    const priority = { '三张': 0, '二七十': 1, '顺子': 2, '绞牌': 3, '对子': 4, '搭子': 5, '散牌': 6 };
+    return solve().groups.sort((a, b) => priority[a.kind] - priority[b.kind] || a.cards[0] - b.cards[0]);
+  }
+  function handPotential(hand) {
+    const cc = counts(hand);
+    let score = 0;
+    for (let c = 0; c < 20; c++) {
+      if (cc[c] >= 2) score += (big(c) ? 9 : 7);
+    }
+    for (const g of SEQUENCES) {
+      const need = counts(g);
+      const have = need.reduce((n, value, c) => n + Math.min(value, cc[c]), 0);
+      if (have >= 2) score += (have === 3 ? 3 : 0.9) + sequenceHu(g) * 0.12;
+    }
+    return score;
+  }
+  function chooseDiscard(hand) {
+    let best = -Infinity;
+    let card = hand[0];
+    for (const c of new Set(hand)) {
+      const rest = hand.slice();
+      remove(rest, c);
+      const score = handPotential(rest);
+      if (score > best) { best = score; card = c; }
+    }
+    return card;
+  }
+  function chooseChi(hand, card, options) {
+    let best = -Infinity, index = -1;
+    options.forEach((plan, i) => {
+      const rest = hand.slice(), need = plan.groups.flat();
+      need.splice(need.indexOf(card), 1);
+      need.forEach(c => remove(rest, c));
+      if (rest.length) remove(rest, chooseDiscard(rest));
+      const score = handPotential(rest) + plan.groups.reduce((n, group) => n + sequenceHu(group), 0) * 2;
+      if (score > best) { best = score; index = i; }
+    });
+    if (index < 0) return -1;
+    const chosen = options[index].groups.flat(), cc = counts(hand);
+    chosen.splice(chosen.indexOf(card), 1);
+    return !options[index].groups.some(group => sequenceHu(group)) && chosen.some(c => cc[c] >= 2) ? -1 : index;
+  }
+  class Game {
+    constructor(options = {}) {
+      this.minimum = [0, 10, 15].includes(Number(options.minimum)) ? Number(options.minimum) : 10;
+      this.dealer = options.dealer ?? 0;
+      this.players = NAMES.map(name => ({ name, hand: [], melds: [], discards: [], discardHistory: [], closed: false, revision: 0, passed: {} }));
+      this.deck = [];
+      for (let c = 0; c < 20; c++) for (let j = 0; j < 4; j++) this.deck.push(c);
+      const random = options.random || Math.random;
+      for (let i = this.deck.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]];
+      }
+      for (let n = 0; n < 20; n++) {
+        for (let offset = 0; offset < 3; offset++) {
+          this.players[(this.dealer + offset) % 3].hand.push(this.deck.pop());
+        }
+      }
+      this.players[this.dealer].hand.push(this.deck.pop());
+      this.players.forEach(p => lockTriples(p));
+      // 第一副四张配一对将；第二副起各多一张，起手多副时从底牌补齐。
+      this.players.forEach((p, i) => {
+        while (physicalSize(p) < waitingSize(p) + Number(i === this.dealer) && this.deck.length) acceptForced(p, this.deck.pop());
+      });
+      this.active = this.dealer;
+      this.phase = 'discard';
+      this.pending = null;
+      this.last = null;
+      this.lastDraw = null;
+      this.drawn = null;
+      this.result = null;
+      this.logs = [];
+      this.turn = 0;
+      this.log('新一局开始，' + NAMES[this.dealer] + '坐庄，先出牌。');
+      this.message = NAMES[this.active] + '出牌';
+    }
+    log(text) { this.logs.unshift(text); this.logs = this.logs.slice(0, 60); }
+    changed(who) {
+      const p = this.players[who];
+      p.revision++;
+      p.passed = {};
+    }
+    isBlocked(who, card) { return this.players[who].passed[card] === this.players[who].revision; }
+    blockedCards(who) { return Array.from({ length: 20 }, (_, c) => c).filter(c => this.isBlocked(who, c)); }
+    recordPassed(exempt = -1) {
+      const pending = this.pending;
+      if (!pending) return;
+      this.players.forEach((p, who) => {
+        if (who !== exempt && !p.closed && p.revision === pending.revisions[who]) p.passed[pending.card] = p.revision;
+      });
+    }
+    selfWin() {
+      if (this.phase === 'drawChoice') {
+        if (this.isBlocked(this.active, this.drawn.card)) return null;
+        const p = this.players[this.active];
+        return winningHand([...p.hand, this.drawn.card], p.melds, this.minimum);
+      }
+      if (this.phase !== 'discard') return null;
+      const p = this.players[this.active];
+      return winningHand(p.hand, p.melds, this.minimum);
+    }
+    draw() {
+      if (this.phase !== 'draw') return false;
+      if (!this.deck.length) {
+        this.phase = 'over';
+        this.result = { winner: null };
+        this.message = '流局 · 牌堆已摸完';
+        this.log('牌堆已摸完，本局流局。');
+        return true;
+      }
+      const p = this.players[this.active];
+      const card = this.deck.pop();
+      this.lastDraw = { player: this.active, card };
+      this.last = null;
+      this.log(p.name + '摸了一张牌' + (this.active === 0 ? '（' + label(card) + '）' : '') + '。');
+      const forced = p.melds.some(m => ['sao', 'peng'].includes(m.type) && m.cards[0] === card) || counts(p.hand)[card] >= 2;
+      if (forced) {
+        const kind = acceptForced(p, card);
+        this.changed(this.active);
+        if (kind) this.log(p.name + ({ sao: '暗起下牌', saochuan: '扫穿下牌', kaiduo: '开舵下牌' }[kind]) + '。');
+        this.afterForced();
+      } else {
+        this.drawn = { player: this.active, card };
+        this.phase = 'drawChoice';
+        this.message = p.name + '选择吃牌下牌或直接打出摸牌';
+      }
+      return true;
+    }
+    afterForced() {
+      const p = this.players[this.active];
+      if (physicalSize(p) <= waitingSize(p)) {
+        this.log(p.name + '第二副起的四张成组，本次不出牌也不摸牌，轮到下家摸牌。');
+        this.nextDraw(this.active);
+      } else {
+        this.phase = 'discard';
+        this.message = p.name + '出牌';
+        if (!p.hand.length && !this.selfWin()) {
+          p.closed = true;
+          this.log(p.name + '已下完全部组合但胡数不足，本局封手，不再摸吃碰。');
+          this.nextDraw(this.active);
+        }
+      }
+    }
+    drawChiOptions() {
+      if (this.phase !== 'drawChoice' || !this.drawn) return [];
+      const p = this.players[this.active];
+      return !this.isBlocked(this.active, this.drawn.card) ? chiPlans(p.hand, this.drawn.card) : [];
+    }
+    keepDraw(option = 0) {
+      if (this.phase !== 'drawChoice' || !this.drawn) return false;
+      const plan = this.drawChiOptions()[option];
+      if (!plan) return false;
+      const p = this.players[this.active];
+      layChi(p, this.drawn.card, plan, 'draw');
+      this.changed(this.active);
+      this.log(p.name + '自摸吃牌，明示下牌：' + plan.groups[0].map(label).join('、') + '。');
+      for (const group of plan.groups.slice(1)) this.log(p.name + '下火：' + group.map(label).join('、') + '。');
+      this.drawn = null;
+      this.phase = 'discard';
+      this.message = p.name + '出牌';
+      return true;
+    }
+    rejectDraw() {
+      if (this.phase !== 'drawChoice' || !this.drawn) return false;
+      const card = this.drawn.card;
+      this.drawn = null;
+      return this.publishDiscard(card);
+    }
+    discard(card) {
+      if (this.phase !== 'discard') return false;
+      const p = this.players[this.active];
+      if (!p.hand.includes(card)) return false;
+      remove(p.hand, card);
+      this.changed(this.active);
+      return this.publishDiscard(card);
+    }
+    publishDiscard(card) {
+      const p = this.players[this.active];
+      p.discards.push(card);
+      p.discardHistory.push({ card, claimed: false });
+      this.last = { from: this.active, card, claimed: false };
+      this.lastDraw = null;
+      this.turn++;
+      this.log(p.name + '打出' + label(card) + '。');
+      const from = this.active;
+      const order = [(from + 1) % 3, (from + 2) % 3];
+      const queue = [];
+      for (const who of order) {
+        const other = this.players[who];
+        if (other.closed || this.isBlocked(who, card)) continue;
+        const win = winningOnCard(other, card, this.minimum);
+        if (win) queue.push({ who, type: 'hu', win });
+      }
+      for (const who of order) {
+        if (this.players[who].closed) continue;
+        const m = this.players[who].melds.findIndex(m => ['sao', 'peng'].includes(m.type) && m.cards[0] === card);
+        if (m >= 0 || counts(this.players[who].hand)[card] === 3) queue.push({ who, type: 'kaiduo', meld: m });
+      }
+      for (const who of order) {
+        if (!this.players[who].closed && !this.isBlocked(who, card) && this.players[who].hand.length > 2 && counts(this.players[who].hand)[card] === 2) queue.push({ who, type: 'peng' });
+      }
+      const who = order[0];
+      const options = !this.players[who].closed && !this.isBlocked(who, card) ? chiPlans(this.players[who].hand, card) : [];
+      if (options.length) queue.push({ who, type: 'chi', options });
+      this.pending = { from, card, queue, index: 0, revisions: this.players.map(p => p.revision) };
+      this.phase = 'claim';
+      this.nextClaim();
+      return true;
+    }
+    nextClaim() {
+      const p = this.pending;
+      if (p.index >= p.queue.length) {
+        const from = p.from;
+        this.recordPassed();
+        this.pending = null;
+        this.nextDraw(from);
+        return;
+      }
+      const offer = p.queue[p.index];
+      this.message = '等待' + NAMES[offer.who] + '回应';
+    }
+    nextDraw(from) {
+      for (let offset = 1; offset <= 3; offset++) {
+        const who = (from + offset) % 3;
+        if (this.players[who].closed) continue;
+        this.active = who;
+        this.phase = 'draw';
+        this.message = NAMES[who] + '摸牌';
+        return;
+      }
+      this.phase = 'over';
+      this.result = { winner: null, reason: 'closed' };
+      this.message = '流局 · 所有人均已封手';
+      this.log('所有人均已封手，本局流局。');
+    }
+    offer() { return this.phase === 'claim' ? this.pending.queue[this.pending.index] : null; }
+    takeDiscard(from, who, action) {
+      const p = this.players[from];
+      p.discards.pop();
+      const entry = p.discardHistory[p.discardHistory.length - 1];
+      if (entry) Object.assign(entry, { claimed: true, claimedBy: who, action });
+    }
+    respond(action, option = 0) {
+      const offer = this.offer();
+      if (!offer) return false;
+      const pending = this.pending;
+      if (action === 'pass') {
+        if (offer.type === 'kaiduo') return false;
+        pending.index++;
+        this.nextClaim();
+        return true;
+      }
+      if (action !== offer.type) return false;
+      const player = this.players[offer.who];
+      if (action === 'hu') {
+        this.recordPassed(offer.who);
+        this.takeDiscard(pending.from, offer.who, 'hu');
+        if (offer.win.upgrade !== undefined) {
+          const m = player.melds[offer.win.upgrade];
+          m.type = 'kaiduo';
+          m.cards.push(pending.card);
+        } else if (offer.win.fromHand) {
+          for (let i = 0; i < 3; i++) remove(player.hand, pending.card);
+          player.melds.push({ type: 'kaiduo', cards: Array(4).fill(pending.card) });
+        } else player.hand.push(pending.card);
+        player.hand.sort((a, b) => a - b);
+        this.changed(offer.who);
+        this.last.claimed = true;
+        this.finish(offer.who, offer.win, '接炮');
+        return true;
+      }
+      if (action === 'kaiduo') {
+        this.recordPassed(offer.who);
+        if (offer.meld >= 0) {
+          const m = player.melds[offer.meld];
+          m.type = 'kaiduo';
+          m.cards.push(pending.card);
+        } else {
+          for (let i = 0; i < 3; i++) remove(player.hand, pending.card);
+          player.melds.push({ type: 'kaiduo', cards: Array(4).fill(pending.card) });
+        }
+        this.takeDiscard(pending.from, offer.who, 'kaiduo');
+        this.last.claimed = true;
+        this.active = offer.who;
+        this.changed(offer.who);
+        this.log(player.name + '开舵：' + label(pending.card) + '四张。');
+        this.pending = null;
+        this.lastDraw = null;
+        this.afterForced();
+        return true;
+      }
+      const plan = action === 'peng' ? { groups: [[pending.card, pending.card, pending.card]] } : offer.options[option];
+      if (!plan) return false;
+      this.recordPassed(offer.who);
+      if (action === 'peng') {
+        remove(player.hand, pending.card);
+        remove(player.hand, pending.card);
+        player.melds.push({ type: 'peng', cards: plan.groups[0] });
+      } else layChi(player, pending.card, plan, 'discard');
+      this.changed(offer.who);
+      this.takeDiscard(pending.from, offer.who, action);
+      this.last.claimed = true;
+      this.log(player.name + (action === 'peng' ? '碰' : '吃') + '：' + plan.groups[0].map(label).join('、') + '。');
+      for (const group of plan.groups.slice(1)) this.log(player.name + '下火：' + group.map(label).join('、') + '。');
+      this.active = offer.who;
+      this.pending = null;
+      this.lastDraw = null;
+      this.phase = 'discard';
+      this.message = player.name + '出牌';
+      return true;
+    }
+    hu() {
+      const win = this.selfWin();
+      if (!win) return false;
+      if (this.phase === 'drawChoice') {
+        this.players[this.active].hand.push(this.drawn.card);
+        this.players[this.active].hand.sort((a, b) => a - b);
+        this.changed(this.active);
+        this.drawn = null;
+      }
+      const how = this.lastDraw ? '自摸' : (this.turn === 0 ? '起手胡' : '胡牌');
+      this.finish(this.active, win, how);
+      return true;
+    }
+    finish(winner, win, how) {
+      this.result = { winner, hu: win.hu, groups: win.groups, how };
+      this.phase = 'over';
+      this.pending = null;
+      this.message = NAMES[winner] + '胡牌 · ' + win.hu + '胡';
+      this.log(NAMES[winner] + how + '，共' + win.hu + '胡。本局结束。');
+    }
+    // 只执行一步，界面负责节奏；电脑出牌策略只读取自己的手牌。
+    stepBot() {
+      const offer = this.offer();
+      if (offer) {
+        if (offer.who === 0) return false;
+        if (offer.type !== 'chi') return this.respond(offer.type);
+        const index = chooseChi(this.players[offer.who].hand, this.pending.card, offer.options);
+        return index < 0 ? this.respond('pass') : this.respond('chi', index);
+      }
+      if (this.active === 0 || this.phase === 'over') return false;
+      if (this.phase === 'draw') return this.draw();
+      if (this.phase === 'drawChoice') {
+        if (this.selfWin()) return this.hu();
+        const index = chooseChi(this.players[this.active].hand, this.drawn.card, this.drawChiOptions());
+        return index < 0 ? this.rejectDraw() : this.keepDraw(index);
+      }
+      if (this.phase === 'discard') {
+        if (this.selfWin()) return this.hu();
+        return this.discard(chooseDiscard(this.players[this.active].hand));
+      }
+      return false;
+    }
+  }
+  return { Game, rank, big, face, label, sorted, counts, chiOptions, chiPlans, meldHu, sequenceHu, winningHand, chooseDiscard, handPotential, arrangeHand, quadCount, waitingSize, physicalSize, NAMES };
+});
+
+</script>
+<script>
+// 手牌显示布局。稳定的牌 ID 只用于理牌，不写入牌局或改变过牌限制。
+(function (root, factory) {
+  const HandLayout = factory();
+  if (typeof module === 'object' && module.exports) module.exports = HandLayout;
+  else root.ZipaiHandLayout = HandLayout;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  return class HandLayout {
+    constructor() { this.serial = 0; this.cards = new Map(); this.groups = []; }
+    makeGroup(kind = '散牌', ids = []) { return { id: 'g' + ++this.serial, kind, ids }; }
+    sync(hand) {
+      const left = new Map();
+      hand.forEach(card => left.set(card, (left.get(card) || 0) + 1));
+      const retained = new Set();
+      for (const group of this.groups) {
+        const size = group.ids.length;
+        group.ids = group.ids.filter(id => {
+          const card = this.cards.get(id);
+          if (!this.cards.has(id) || !(left.get(card) > 0) || retained.has(id)) return false;
+          left.set(card, left.get(card) - 1);
+          retained.add(id);
+          return true;
+        });
+        if (group.ids.length !== size && group.kind !== '散牌') group.kind = '手动组合';
+      }
+      for (const id of this.cards.keys()) if (!retained.has(id)) this.cards.delete(id);
+      this.groups = this.groups.filter(g => g.ids.length);
+      const added = [];
+      for (const [card, count] of left) {
+        for (let i = 0; i < count; i++) {
+          const id = 'c' + ++this.serial;
+          this.cards.set(id, card);
+          added.push(id);
+        }
+      }
+      if (added.length) {
+        let loose = this.groups.find(g => g.kind === '散牌');
+        if (!loose) { loose = this.makeGroup(); this.groups.push(loose); }
+        loose.ids.push(...added);
+      }
+    }
+    arrange(plans) {
+      const pools = new Map();
+      for (const group of this.groups) for (const id of group.ids) {
+        const card = this.cards.get(id);
+        if (!pools.has(card)) pools.set(card, []);
+        pools.get(card).push(id);
+      }
+      const next = [];
+      for (const plan of plans) {
+        const ids = [];
+        for (const card of plan.cards) {
+          const pool = pools.get(card);
+          if (!pool?.length) return false;
+          ids.push(pool.shift());
+        }
+        if (ids.length) next.push(this.makeGroup(plan.kind, ids));
+      }
+      if ([...pools.values()].some(pool => pool.length)) return false;
+      this.groups = next;
+      return true;
+    }
+    groupOf(id) { return this.groups.find(g => g.ids.includes(id)); }
+    values() { return this.groups.flatMap(g => g.ids.map(id => this.cards.get(id))); }
+    forget(id) {
+      if (!this.cards.has(id)) return false;
+      this.cards.delete(id);
+      for (const group of this.groups) group.ids = group.ids.filter(value => value !== id);
+      this.groups = this.groups.filter(g => g.ids.length);
+      return true;
+    }
+    moveCard(id, targetGroupId = null, beforeId = null) {
+      const source = this.groupOf(id);
+      let target = targetGroupId === null ? null : this.groups.find(g => g.id === targetGroupId);
+      if (!source || (targetGroupId !== null && !target) || (beforeId !== null && (!target?.ids.includes(beforeId) || beforeId === id))) return false;
+      source.ids.splice(source.ids.indexOf(id), 1);
+      if (!target) { target = this.makeGroup('手动组合'); this.groups.push(target); }
+      const index = beforeId === null ? target.ids.length : target.ids.indexOf(beforeId);
+      target.ids.splice(index, 0, id);
+      source.kind = '手动组合';
+      target.kind = '手动组合';
+      this.groups = this.groups.filter(g => g.ids.length);
+      return true;
+    }
+    moveGroup(id, beforeGroupId = null) {
+      const source = this.groups.find(g => g.id === id);
+      if (!source || beforeGroupId === id || (beforeGroupId !== null && !this.groups.some(g => g.id === beforeGroupId))) return false;
+      this.groups.splice(this.groups.indexOf(source), 1);
+      const index = beforeGroupId === null ? this.groups.length : this.groups.findIndex(g => g.id === beforeGroupId);
+      this.groups.splice(index, 0, source);
+      return true;
+    }
+  };
+});
+
+</script>
+<script>
+(function () {
+  'use strict';
+  const { Game, rank, big, face, label, meldHu, arrangeHand, NAMES } = window.Zipai;
+  const $ = id => document.getElementById(id);
+  let game, timer = null, selectedIndex = null;
+  let arrangement = 'size', arrangementKey = '';
+  let layout = new window.ZipaiHandLayout(), selectedId = null, dragging = null, suppressClickUntil = 0;
+  let celebration = null, celebratedGame = null;
+  let previousView = null, flight = null;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const kind = { sao: '暗起', saochuan: '扫穿', kaiduo: '开舵', peng: '碰', chi: '吃', hu: '胡', jiang: '将' };
+
+  function node(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+  function tile(card, button = false, hidden = false) {
+    const el = node(button ? 'button' : 'span', 'tile');
+    if (hidden) {
+      el.classList.add('hidden-tile');
+      el.append(node('span', 'num', '暗'));
+      el.setAttribute('aria-label', '隐藏的扫牌');
+      return el;
+    }
+    if (big(card)) el.classList.add('big');
+    el.dataset.value = card;
+    if ([2, 7, 10].includes(rank(card))) el.classList.add('red');
+    el.append(node('span', 'suit', big(card) ? '大' : '小'), node('span', 'num', face(card)));
+    el.setAttribute('aria-label', label(card));
+    if (!button) el.title = label(card);
+    return el;
+  }
+  function meldView(meld, hidden = false, index) {
+    const el = node('div', 'meld');
+    const title = meld.fire ? '下火' : (meld.type === 'chi' && meld.source === 'draw' ? '自摸吃' : (kind[meld.type] || '组'));
+    el.dataset.meld = meld.type;
+    if (index !== undefined) el.dataset.meldIndex = index;
+    if (meld.source) el.dataset.source = meld.source;
+    if (meld.fire) el.dataset.fire = 'true';
+    el.append(node('span', 'meld-label', title + (hidden ? '' : ' ' + meldHu(meld) + '胡')));
+    meld.cards.forEach(c => el.append(tile(c, false, hidden)));
+    return el;
+  }
+  function discardView(player, who) {
+    const area = node('section', 'player-discards');
+    area.dataset.discardsFor = who;
+    area.setAttribute('aria-label', player.name + '的已出牌');
+    const taken = player.discardHistory.filter(entry => entry.claimed).length;
+    const heading = node('div', 'discard-title');
+    heading.append(node('span', '', '已出牌 · ' + player.discardHistory.length + ' 张'));
+    if (taken) heading.append(node('small', '', '虚线牌已被取走 · ' + taken + ' 张'));
+    const cards = node('div', 'discard-cards mini');
+    if (!player.discardHistory.length) cards.append(node('span', 'empty', '暂无出牌'));
+    for (const [index, entry] of player.discardHistory.entries()) {
+      const el = tile(entry.card);
+      el.dataset.discardCard = entry.card;
+      el.dataset.discardIndex = index;
+      if (entry.claimed) {
+        el.classList.add('claimed');
+        el.title = label(entry.card) + ' · 已被' + NAMES[entry.claimedBy] + (kind[entry.action] || '取走');
+        el.setAttribute('aria-label', el.title);
+      }
+      cards.append(el);
+    }
+    area.append(heading, cards);
+    return area;
+  }
+  function currentView(who) {
+    const area = node('div', 'player-current');
+    area.dataset.currentPlayer = who;
+    area.setAttribute('aria-label', NAMES[who] + '的当前出牌区');
+    const caption = node('div', 'current-caption');
+    if (game.last && game.last.from === who && !game.last.claimed) {
+      area.dataset.event = 'discard';
+      caption.append(node('strong', '', '刚打出'), node('small', '', '等待接牌'));
+      area.append(caption, tile(game.last.card));
+    } else if (game.drawn?.player === who) {
+      area.dataset.event = 'draw';
+      caption.append(node('strong', '', who === 0 ? '你摸到' : '已摸牌'), node('small', '', '等待处理'));
+      area.append(caption, tile(game.drawn.card, false, who !== 0));
+    } else if (game.last?.claimed && game.last.from === who) {
+      const entry = game.players[who].discardHistory.at(-1);
+      caption.append(node('strong', '', '刚出的牌已被取走'), node('small', '', entry?.claimedBy !== undefined ? NAMES[entry.claimedBy] + ' · ' + kind[entry.action] : '已移入对方牌区'));
+      area.append(caption);
+    } else if (game.last?.claimed && game.players[game.last.from].discardHistory.at(-1)?.claimedBy === who) {
+      const entry = game.players[game.last.from].discardHistory.at(-1);
+      caption.append(node('strong', '', kind[entry.action] + '牌已下牌'), node('small', '', '来自' + NAMES[game.last.from]));
+      area.append(caption);
+    } else {
+      caption.append(node('small', '', game.phase === 'over' ? '本局已结束' : '本家出牌区'));
+      area.append(caption);
+    }
+    return area;
+  }
+  function playerRoot(who) { return who === 0 ? document.querySelector('.self') : $('player-' + who); }
+  function snapshot() {
+    return { game, turn: game.turn, drawn: game.drawn ? { ...game.drawn } : null, players: game.players.map(p => ({ history: p.discardHistory.map(e => ({ ...e })), melds: p.melds.map(m => ({ type: m.type, cards: m.cards.slice() })) })) };
+  }
+  function transition() {
+    if (!previousView || previousView.game !== game) return null;
+    for (let from = 0; from < 3; from++) {
+      const history = game.players[from].discardHistory;
+      const index = history.length - 1;
+      const entry = history[index];
+      if (entry?.claimed && previousView.players[from].history[index]?.claimed === false) {
+        return { type: 'claim', from, to: entry.claimedBy, card: entry.card, action: entry.action, index };
+      }
+    }
+    if (game.turn > previousView.turn && game.last && !game.last.claimed) {
+      return { type: 'discard', from: game.last.from, to: game.last.from, card: game.last.card, action: 'discard' };
+    }
+    const draw = previousView.drawn;
+    if (draw && !game.drawn && game.players[draw.player].melds.length > previousView.players[draw.player].melds.length) {
+      return { type: 'meld', from: draw.player, to: draw.player, card: draw.card, action: 'chi' };
+    }
+    return null;
+  }
+  function sourceOf(move) {
+    const root = playerRoot(move.from);
+    const live = root.querySelector('.player-current .tile');
+    if (move.type === 'claim' || previousView.drawn?.player === move.from) {
+      return live || root.querySelector('[data-discard-index="' + move.index + '"]') || root;
+    }
+    return root.querySelector('#hand button[aria-pressed="true"][data-card="' + move.card + '"]') || root.querySelector('#hand button[data-card="' + move.card + '"]') || root.querySelector('.player-title') || root;
+  }
+  function targetOf(move, before) {
+    const root = playerRoot(move.to);
+    if (move.type === 'discard') return root.querySelector('.player-current .tile');
+    const current = game.players[move.to].melds;
+    const index = current.findIndex((m, i) => !before.players[move.to].melds[i] || m.type !== before.players[move.to].melds[i].type || m.cards.length !== before.players[move.to].melds[i].cards.length);
+    if (index >= 0) {
+      const group = root.querySelector('.meld[data-meld-index="' + index + '"]');
+      const matches = group?.querySelectorAll('.tile[data-value="' + move.card + '"]');
+      if (matches?.length) return matches[matches.length - 1];
+      if (group) return group;
+    }
+    return root.querySelector('#hand .tile[data-value="' + move.card + '"]') || root.querySelector('.player-current');
+  }
+  function setMoving(moving) {
+    $('hand').querySelectorAll('button').forEach(b => { b.disabled = moving || game.phase !== 'discard' || game.active !== 0; });
+    $('sort-size').disabled = moving;
+    $('sort-groups').disabled = moving;
+    $('sort-manual').disabled = moving;
+    $('hand').querySelectorAll('.hand-card, .hand-group-label').forEach(el => { el.draggable = !moving; });
+    $('hand-dropzone').setAttribute('aria-disabled', String(moving));
+    document.querySelector('.table').setAttribute('aria-busy', String(moving));
+  }
+  function motionAllowed() {
+    const mode = $('motion').value;
+    return mode === 'on' || (mode === 'auto' && !reducedMotion.matches);
+  }
+  function cancelFlight() {
+    const old = flight;
+    flight = null;
+    if (!old) return;
+    old.animation.cancel();
+    old.ghost.remove();
+    old.target.classList.remove('incoming-tile');
+    old.group?.classList.remove('receiving');
+    setMoving(false);
+  }
+  function animateMove(move, startRect, target) {
+    if (!target || !startRect || !motionAllowed() || typeof target.animate !== 'function') return false;
+    const end = target.getBoundingClientRect();
+    if (!end.width || !end.height || !startRect.width || !startRect.height) return false;
+    const ghost = tile(move.card);
+    ghost.classList.add('flying-card');
+    Object.assign(ghost.dataset, { motion: move.type, from: move.from, to: move.to, action: move.action });
+    ghost.setAttribute('aria-hidden', 'true');
+    $('card-motion-layer').append(ghost);
+    const sx = startRect.left + startRect.width / 2 - 21, sy = startRect.top + startRect.height / 2 - 33;
+    const ex = end.left + end.width / 2 - 21, ey = end.top + end.height / 2 - 33;
+    const fromScale = Math.min(1, startRect.width / 42), toScale = Math.min(1, end.width / 42);
+    const duration = move.type === 'claim' ? 580 : 380;
+    const animation = ghost.animate([
+      { transform: 'translate(' + sx + 'px,' + sy + 'px) scale(' + fromScale + ')', opacity: 1 },
+      { transform: 'translate(' + (sx + ex) / 2 + 'px,' + ((sy + ey) / 2 - 24) + 'px) scale(1.08) rotate(-5deg)', opacity: 1, offset: 0.5 },
+      { transform: 'translate(' + ex + 'px,' + ey + 'px) scale(' + toScale + ')', opacity: 1 }
+    ], { duration, easing: 'cubic-bezier(.22,.65,.3,1)', fill: 'forwards' });
+    const group = target.closest('.meld');
+    if (target.classList.contains('tile')) target.classList.add('incoming-tile');
+    group?.classList.add('receiving');
+    const current = { animation, ghost, target, group, game, move };
+    flight = current;
+    setMoving(true);
+    $('status').textContent = move.type === 'claim' ? NAMES[move.from] + ' → ' + NAMES[move.to] + ' · ' + kind[move.action] : (move.type === 'discard' ? NAMES[move.from] + '出牌' : NAMES[move.to] + '吃牌下牌');
+    drawActions();
+    animation.finished.then(() => {
+      if (flight !== current || game !== current.game) return;
+      ghost.remove();
+      target.classList.remove('incoming-tile');
+      group?.classList.remove('receiving');
+      (group || target).animate([{ filter: 'brightness(1.5)' }, { filter: 'brightness(1)' }], { duration: 350 });
+      flight = null;
+      setMoving(false);
+      $('status').textContent = game.message;
+      drawActions();
+      schedule();
+      maybeCelebrate();
+    }).catch(() => {});
+    return true;
+  }
+  function stopCelebration() {
+    if (celebration) {
+      cancelAnimationFrame(celebration.frame);
+      clearTimeout(celebration.timer);
+      celebration.context?.clearRect(0, 0, innerWidth, innerHeight);
+    }
+    celebration = null;
+    $('fireworks').hidden = true;
+    delete $('fireworks').dataset.running;
+    $('win-celebration').hidden = true;
+  }
+  function maybeCelebrate() {
+    if (flight || game.phase !== 'over' || game.result.winner === null || celebratedGame === game) return;
+    stopCelebration();
+    celebratedGame = game;
+    const winner = game.result.winner, banner = $('win-celebration'), canvas = $('fireworks');
+    banner.replaceChildren(node('strong', '', NAMES[winner] + '胡牌'), node('span', '', game.result.hu + ' 胡'));
+    banner.dataset.winner = winner;
+    banner.classList.toggle('quiet', !motionAllowed());
+    banner.hidden = false;
+    const state = { frame: 0, timer: 0, context: null };
+    celebration = state;
+    const context = canvas.getContext('2d');
+    if (!motionAllowed() || !context) {
+      state.timer = setTimeout(stopCelebration, 2200);
+      return;
+    }
+    const width = innerWidth, height = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    state.context = context;
+    canvas.dataset.running = 'true';
+    canvas.dataset.winner = winner;
+    canvas.hidden = false;
+    // 视觉随机数与洗牌分离，烟花不消耗牌局的随机序列。
+    let seed = (performance.now() * 1000) >>> 0;
+    const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const colors = ['#ffe49a', '#ff8a69', '#7ce4c6', '#b5a4ff', '#ffb3dc'];
+    let particles = [], burst = 0;
+    const start = performance.now(), winnerRect = playerRoot(winner).getBoundingClientRect();
+    function frame(now) {
+      if (celebration !== state) return;
+      const elapsed = now - start;
+      context.clearRect(0, 0, width, height);
+      while (burst < 7 && elapsed >= burst * 210) {
+        const x = burst === 0 ? Math.max(50, Math.min(width - 50, winnerRect.left + winnerRect.width / 2)) : width * (0.15 + random() * 0.7);
+        const y = height * (0.18 + random() * 0.32);
+        const born = burst * 210;
+        for (let i = 0; i < 42; i++) {
+          const angle = Math.PI * 2 * i / 42 + random() * 0.09, speed = 110 + random() * 180;
+          particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, born, life: 950 + random() * 650, color: colors[burst % colors.length], size: 1.2 + random() * 1.4 });
+        }
+        burst++;
+      }
+      context.globalCompositeOperation = 'lighter';
+      particles = particles.filter(p => elapsed - p.born < p.life);
+      for (const p of particles) {
+        const age = elapsed - p.born, t = age / 1000, previous = Math.max(0, t - 0.035);
+        context.globalAlpha = Math.pow(1 - age / p.life, 1.4);
+        context.strokeStyle = p.color;
+        context.lineWidth = p.size;
+        context.beginPath();
+        context.moveTo(p.x + p.vx * previous, p.y + p.vy * previous + 75 * previous * previous);
+        context.lineTo(p.x + p.vx * t + 0.1, p.y + p.vy * t + 75 * t * t + 0.1);
+        context.stroke();
+      }
+      context.globalAlpha = 1;
+      if (elapsed >= 2900) stopCelebration();
+      else state.frame = requestAnimationFrame(frame);
+    }
+    frame(start);
+  }
+  function addButton(container, text, handler, className = '', disabled = false) {
+    const b = node('button', className, text);
+    b.type = 'button';
+    b.disabled = disabled;
+    b.addEventListener('click', handler);
+    container.append(b);
+    return b;
+  }
+  function act(handler) {
+    if (flight || dragging) return;
+    selectedIndex = null;
+    selectedId = null;
+    handler();
+    render();
+  }
+  function start(nextDealer) {
+    clearTimeout(timer);
+    cancelFlight();
+    endDrag(false);
+    stopCelebration();
+    celebratedGame = null;
+    previousView = null;
+    selectedIndex = null;
+    selectedId = null;
+    layout = new window.ZipaiHandLayout();
+    arrangementKey = '';
+    game = new Game({ minimum: $('minimum').value, dealer: nextDealer ?? 0 });
+    render();
+  }
+  function chiText(plan) {
+    return plan.groups.map((group, index) => (index ? '下火 ' : '') + group.map(label).join(' / ')).join('；');
+  }
+  function drawActions() {
+    const area = $('actions');
+    area.replaceChildren();
+    const hint = $('hint');
+    const offer = game.offer();
+    if (flight) {
+      area.append(node('span', 'waiting', '字牌移动中…'));
+      hint.textContent = flight.move.type === 'claim' ? NAMES[flight.move.from] + '的牌正在移入' + NAMES[flight.move.to] + '的牌区。' : '请稍候，字牌就位后继续。';
+    } else if (game.phase === 'over') {
+      addButton(area, '下一局 · 轮换庄家', () => start((game.dealer + 1) % 3));
+      hint.textContent = '本局已结束，电脑的手牌已公开，可在下方查看。';
+    } else if (offer && offer.who === 0) {
+      const source = NAMES[game.pending.from] + '打出了' + label(game.pending.card);
+      if (offer.type === 'chi') {
+        offer.options.forEach((plan, i) => {
+          const b = addButton(area, '吃 ' + chiText(plan), () => act(() => game.respond('chi', i)));
+          b.dataset.fireCount = plan.groups.length - 1;
+        });
+        hint.textContent = source + '。选择完整方案，吃牌与需要下火的组合会一起明示下牌；也可过。';
+      } else if (offer.type === 'peng') {
+        addButton(area, '碰 ' + label(game.pending.card), () => act(() => game.respond('peng')));
+        hint.textContent = source + '，你可以碰。';
+      } else if (offer.type === 'kaiduo') {
+        addButton(area, '开舵 ' + label(game.pending.card), () => act(() => game.respond('kaiduo')));
+        hint.textContent = source + '，与你的三张同牌合成四张，须开舵。';
+      } else {
+        addButton(area, '胡 · ' + offer.win.hu + '胡', () => act(() => game.respond('hu')), 'hu');
+        hint.textContent = source + '，你可以胡牌。';
+      }
+      if (offer.type !== 'kaiduo') addButton(area, '过', () => act(() => game.respond('pass')), 'secondary');
+    } else if (game.active === 0 && game.phase === 'draw') {
+      addButton(area, game.deck.length ? '摸一张' : '结算流局', () => act(() => game.draw()));
+      hint.textContent = game.deck.length ? '轮到你了。先摸牌，再选择吃并下牌、胡牌或直接打出摸牌。' : '无人胡牌，底牌已摸完。';
+    } else if (game.active === 0 && game.phase === 'drawChoice') {
+      const win = game.selfWin();
+      if (win) addButton(area, '胡 · ' + win.hu + '胡', () => act(() => game.hu()), 'hu');
+      const options = game.drawChiOptions();
+      options.forEach((plan, index) => {
+        const b = addButton(area, '吃并下牌 ' + chiText(plan), () => act(() => game.keepDraw(index)));
+        b.dataset.fireCount = plan.groups.length - 1;
+      });
+      addButton(area, '不要，直接打出', () => act(() => game.rejectDraw()), 'secondary');
+      hint.textContent = game.isBlocked(0, game.drawn.card) ? '这张牌此前已打出，你的手牌尚未变化，暂不能吃、碰、胡，只能直接打出。' : (options.length ? '选定完整吃牌与下火方案，一起明示下牌，再出一张手牌；不要则直接打出摸牌。' : (win ? '可直接胡牌；放弃则打出这张摸牌。' : '没有能完成吃牌及下火的合法方案，也不能胡，须直接打出摸牌。'));
+    } else if (game.active === 0 && game.phase === 'discard') {
+      const card = selectedIndex === null ? undefined : game.players[0].hand[selectedIndex];
+      const cardId = selectedId;
+      addButton(area, card === undefined ? '选牌后打出' : '打出 ' + label(card), () => act(() => discardHuman(card, cardId)), '', card === undefined);
+      const win = game.selfWin();
+      if (win) addButton(area, '胡 · ' + win.hu + '胡', () => act(() => game.hu()), 'hu');
+      hint.textContent = win ? '已满足胡牌条件，点击“胡”结束本局，也可继续出牌。' : '点击手牌选择，再点“打出”；也可以双击一张牌直接打出。';
+    } else {
+      area.append(node('span', 'waiting', '电脑正在行动…'));
+      hint.textContent = '请等待。响应顺序：胡 → 开舵 → 碰 → 下家吃。';
+    }
+  }
+  function renderResult() {
+    const area = $('result');
+    area.hidden = game.phase !== 'over';
+    area.replaceChildren();
+    if (game.phase !== 'over') return;
+    const r = game.result;
+    area.append(node('h2', '', r.winner === null ? '本局流局' : NAMES[r.winner] + '胡牌 · ' + r.hu + '胡'));
+    area.append(node('p', '', r.winner === null ? (r.reason === 'closed' ? '三家均已封手，无人胡牌。可以重新发牌再来一局。' : '底牌摸完，无人胡牌。可以重新发牌再来一局。') : r.how + '。下方展示最终分组；本版只记录本局胡数，不计算醒牌、舵数和特殊加分。'));
+    if (r.winner !== null) {
+      const groups = node('div', 'melds');
+      game.players[r.winner].melds.forEach(m => groups.append(meldView(m)));
+      r.groups.forEach(cards => groups.append(meldView({ type: cards.length === 2 ? 'jiang' : (cards.every(c => c === cards[0]) ? 'sao' : 'chi'), cards })));
+      area.append(groups);
+    }
+    for (let i = 1; i < 3; i++) {
+      const p = game.players[i];
+      const reveal = node('div', 'reveal');
+      reveal.append(node('h3', '', p.name + '最终手牌'));
+      const groups = node('div', 'melds');
+      p.melds.forEach(m => groups.append(meldView(m)));
+      reveal.append(groups);
+      const hand = node('div', 'discard-cards mini');
+      p.hand.forEach(c => hand.append(tile(c)));
+      reveal.append(hand);
+      area.append(reveal);
+    }
+  }
+  function render() {
+    clearTimeout(timer);
+    if (flight) return;
+    const before = previousView;
+    const move = transition();
+    const sourceRect = move ? sourceOf(move)?.getBoundingClientRect() : null;
+    const finished = game.phase === 'over';
+    for (let i = 1; i < 3; i++) {
+      const p = game.players[i];
+      const el = $('player-' + i);
+      el.classList.toggle('active', !finished && (game.offer()?.who ?? game.active) === i);
+      const title = node('div', 'player-title', p.name);
+      if (game.dealer === i) title.append(node('span', 'dealer-badge', '庄'));
+      title.append(node('small', '', '手牌 ' + p.hand.length + ' 张 · 已组 ' + p.melds.length + '/7'));
+      if (p.closed) title.append(node('small', '', '已封手'));
+      const groups = node('div', 'melds');
+      p.melds.forEach((m, index) => groups.append(meldView(m, ['sao', 'saochuan'].includes(m.type) && !finished, index)));
+      el.replaceChildren(title, groups, currentView(i), discardView(p, i));
+    }
+    $('deck-count').textContent = game.deck.length;
+    $('dealer-label').textContent = NAMES[game.dealer] + '坐庄';
+    $('status').textContent = game.message;
+    const p = game.players[0];
+    $('hand-count').textContent = p.hand.length + ' 张' + (game.dealer === 0 ? ' · 庄家' : '') + (p.closed ? ' · 胡数不足，已封手' : '');
+    $('self-score').textContent = '已组 ' + p.melds.length + '/7 · 固定 ' + p.melds.reduce((n, m) => n + meldHu(m), 0) + '胡 · 起胡 ' + game.minimum + '胡';
+    $('self-melds').replaceChildren(...p.melds.map((m, index) => meldView(m, false, index)));
+    $('self-current').replaceChildren(currentView(0));
+    $('self-discards').replaceChildren(discardView(p, 0));
+    const blocked = game.blockedCards(0);
+    $('passed-cards').hidden = !blocked.length;
+    $('passed-cards').textContent = blocked.length ? '暂不能吃、碰、胡：' + blocked.map(label).join('、') + '。手牌实际变化后解除；理牌不解除。' : '';
+    const hand = $('hand');
+    hand.replaceChildren();
+    let markedDraw = false;
+    const enabled = game.phase === 'discard' && game.active === 0;
+    prepareLayout(p.hand);
+    const groups = layout.groups;
+    const used = new Set();
+    for (const group of groups) {
+      const grouped = arrangement !== 'size';
+      const container = grouped ? node('div', 'hand-group') : hand;
+      if (grouped) {
+        container.dataset.groupId = group.id;
+        const grip = node('span', 'hand-group-label', '⋮⋮ ' + group.kind);
+        grip.draggable = true;
+        grip.tabIndex = 0;
+        grip.setAttribute('role', 'button');
+        grip.setAttribute('aria-label', group.kind + '，拖动整组或按左右箭头移动');
+        grip.title = '拖动整组换位置，也可按左右箭头移动';
+        container.append(grip);
+      }
+      group.ids.forEach(id => {
+      const c = layout.cards.get(id);
+      const i = p.hand.findIndex((value, index) => value === c && !used.has(index));
+      used.add(i);
+      const el = tile(c, true);
+      el.dataset.card = c;
+      el.dataset.index = i;
+      el.dataset.layoutId = id;
+      el.type = 'button';
+      el.disabled = !enabled;
+      el.setAttribute('aria-pressed', String(i === selectedIndex));
+      el.classList.toggle('selected', i === selectedIndex);
+      if (!markedDraw && game.lastDraw?.player === 0 && game.lastDraw.card === c) {
+        el.classList.add('drawn');
+        markedDraw = true;
+      }
+      const wrapper = node('span', 'hand-card');
+      wrapper.dataset.layoutId = id;
+      wrapper.draggable = true;
+      wrapper.title = '拖动' + label(c) + '调整牌序或组合';
+      wrapper.append(el);
+      container.append(wrapper);
+      });
+      if (container !== hand) hand.append(container);
+    }
+    $('sort-size').setAttribute('aria-pressed', String(arrangement === 'size'));
+    $('sort-groups').setAttribute('aria-pressed', String(arrangement === 'groups'));
+    $('sort-manual').setAttribute('aria-pressed', String(arrangement === 'manual'));
+    $('hand').classList.toggle('manual-layout', arrangement === 'manual');
+    $('hand-dropzone').hidden = !p.hand.length;
+    drawActions();
+    $('logs').replaceChildren(...game.logs.map(text => node('li', '', text)));
+    renderResult();
+    previousView = snapshot();
+    if (!move || !animateMove(move, sourceRect, targetOf(move, before))) {
+      schedule();
+      maybeCelebrate();
+    }
+  }
+  function prepareLayout(hand) {
+    layout.sync(hand);
+    const key = hand.join(',');
+    if (arrangement !== 'manual' && key !== arrangementKey) {
+      arrangementKey = key;
+      layout.arrange(arrangement === 'groups' ? arrangeHand(hand) : [{ kind: '散牌', cards: hand.slice() }]);
+    }
+  }
+  function discardHuman(card, id) {
+    if (!game.discard(card)) return false;
+    if (id) layout.forget(id);
+    return true;
+  }
+  function clearDropMarkers() {
+    document.querySelectorAll('.drop-target, .drop-before, .drag-source').forEach(el => el.classList.remove('drop-target', 'drop-before', 'drag-source'));
+    $('hand-dropzone').classList.remove('drop-target');
+  }
+  function endDrag(refresh = true) {
+    const hadDrag = !!dragging;
+    dragging = null;
+    clearDropMarkers();
+    if (hadDrag && refresh) render();
+  }
+  function dragStart(e) {
+    if (flight) { e.preventDefault(); return; }
+    const grip = e.target.closest('.hand-group-label');
+    const card = e.target.closest('.hand-card');
+    const source = grip ? grip.closest('.hand-group') : card;
+    if (!source || !e.dataTransfer) return;
+    const payload = grip ? { kind: 'group', id: source.dataset.groupId } : { kind: 'card', id: source.dataset.layoutId };
+    dragging = { ...payload, game };
+    clearTimeout(timer);
+    selectedIndex = null;
+    selectedId = null;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('application/x-guilin-hand', JSON.stringify(payload));
+    e.dataTransfer.setData('text/plain', grip ? '手牌组合' : label(layout.cards.get(payload.id)));
+    e.dataTransfer.setDragImage(source, 15, 20);
+    source.classList.add('drag-source');
+  }
+  function dropTarget(e) {
+    const zone = e.target.closest('#hand-dropzone');
+    if (zone) return { zone };
+    const card = e.target.closest('.hand-card');
+    const group = e.target.closest('.hand-group');
+    return { card, group };
+  }
+  function dragOver(e) {
+    if (!dragging || dragging.game !== game || flight) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    document.querySelectorAll('.drop-target, .drop-before').forEach(el => el.classList.remove('drop-target', 'drop-before'));
+    const target = dropTarget(e);
+    if (target.zone) target.zone.classList.add('drop-target');
+    else if (dragging.kind === 'group') target.group?.classList.add('drop-before');
+    else if (target.card) target.card.classList.add('drop-before');
+    else target.group?.classList.add('drop-target');
+  }
+  function drop(e) {
+    if (!dragging || dragging.game !== game || flight) return;
+    e.preventDefault();
+    const target = dropTarget(e);
+    let changed = false;
+    if (dragging.kind === 'group') {
+      changed = layout.moveGroup(dragging.id, target.zone ? null : (target.group?.dataset.groupId || null));
+    } else {
+      const targetCard = target.card?.dataset.layoutId;
+      const targetGroup = target.group?.dataset.groupId || (targetCard ? layout.groupOf(targetCard)?.id : null);
+      changed = layout.moveCard(dragging.id, target.zone ? null : (targetGroup || null), target.zone ? null : (targetCard || null));
+    }
+    if (changed) {
+      arrangement = 'manual';
+      selectedIndex = null;
+      selectedId = null;
+      suppressClickUntil = performance.now() + 250;
+      $('layout-status').textContent = '手动理牌已更新，实际手牌和过牌限制不变。';
+    }
+    endDrag();
+  }
+  function schedule() {
+    if (flight || dragging) return;
+    const offer = game.offer();
+    const automated = game.phase !== 'over' && (offer ? offer.who !== 0 : game.active !== 0);
+    if (!automated) return;
+    const base = Number($('speed').value);
+    const delay = Math.max(1, Math.round(base * (0.6 + Math.random() * 0.8)));
+    timer = setTimeout(() => {
+      selectedIndex = null;
+      selectedId = null;
+      game.stepBot();
+      render();
+    }, delay);
+  }
+  $('hand').addEventListener('click', e => {
+    if (flight || dragging || (e.detail && performance.now() < suppressClickUntil)) return;
+    const el = e.target.closest('button[data-card]');
+    if (!el || el.disabled || game.phase !== 'discard' || game.active !== 0) return;
+    selectedIndex = Number(el.dataset.index);
+    selectedId = el.dataset.layoutId;
+    $('hand').querySelectorAll('button').forEach(b => {
+      const selected = Number(b.dataset.index) === selectedIndex;
+      b.classList.toggle('selected', selected);
+      b.setAttribute('aria-pressed', String(selected));
+    });
+    drawActions();
+  });
+  $('hand').addEventListener('dblclick', e => {
+    if (flight || dragging || performance.now() < suppressClickUntil) return;
+    const el = e.target.closest('button[data-card]');
+    if (el && !el.disabled && game.phase === 'discard' && game.active === 0) act(() => discardHuman(Number(el.dataset.card), el.dataset.layoutId));
+  });
+  $('new-game').addEventListener('click', () => {
+    if (game.phase !== 'over' && !window.confirm('结束当前牌局并重新发牌？')) return;
+    start(game.dealer);
+  });
+  $('speed').addEventListener('change', () => { clearTimeout(timer); schedule(); });
+  function chooseLayout(mode) {
+    if (flight || dragging) return;
+    arrangement = mode;
+    arrangementKey = '';
+    selectedIndex = null;
+    selectedId = null;
+    render();
+  }
+  $('sort-size').addEventListener('click', () => chooseLayout('size'));
+  $('sort-groups').addEventListener('click', () => chooseLayout('groups'));
+  $('sort-manual').addEventListener('click', () => chooseLayout('manual'));
+  $('hand').addEventListener('dragstart', dragStart);
+  $('hand').addEventListener('dragend', () => endDrag());
+  for (const area of [$('hand'), $('hand-dropzone')]) {
+    area.addEventListener('dragover', dragOver);
+    area.addEventListener('drop', drop);
+  }
+  $('hand').addEventListener('keydown', e => {
+    const grip = e.target.closest('.hand-group-label');
+    if (!grip || flight || dragging || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    const id = grip.closest('.hand-group').dataset.groupId;
+    const index = layout.groups.findIndex(group => group.id === id);
+    const before = e.key === 'ArrowLeft' ? layout.groups[index - 1]?.id : (layout.groups[index + 2]?.id || null);
+    if ((e.key === 'ArrowLeft' && index === 0) || (e.key === 'ArrowRight' && index === layout.groups.length - 1)) return;
+    if (layout.moveGroup(id, before)) {
+      arrangement = 'manual';
+      selectedIndex = null;
+      selectedId = null;
+      render();
+      $('hand').querySelector('[data-group-id="' + id + '"] .hand-group-label')?.focus();
+    }
+  });
+  function settleMotion() {
+    const wasDragging = !!dragging;
+    endDrag(false);
+    if (!flight) { if (wasDragging) render(); return; }
+    cancelFlight();
+    $('status').textContent = game.message;
+    drawActions();
+    schedule();
+  }
+  window.addEventListener('resize', () => { settleMotion(); stopCelebration(); });
+  window.addEventListener('scroll', () => { if (flight) settleMotion(); }, { passive: true });
+  $('motion').addEventListener('change', () => { settleMotion(); if (!motionAllowed()) stopCelebration(); });
+  reducedMotion.addEventListener('change', () => { if ($('motion').value === 'auto') { settleMotion(); if (!motionAllowed()) stopCelebration(); } });
+  window.addEventListener('blur', () => { endDrag(); stopCelebration(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopCelebration(); });
+  start(0);
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,473 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Game, counts, chiOptions, chiPlans, winningHand, meldHu, chooseDiscard, arrangeHand, waitingSize, physicalSize } = require('./game.js');
+const meld = (cards, type = 'chi') => ({ cards, type });
+function rng(seed) {
+  return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+}
+function checkConservation(game) {
+  const cards = game.deck.slice();
+  if (game.drawn) cards.push(game.drawn.card);
+  for (const p of game.players) cards.push(...p.hand, ...p.discards, ...p.melds.flatMap(m => m.cards));
+  assert.equal(cards.length, 80, '全桌应一直为80张');
+  assert.deepEqual(counts(cards), Array(20).fill(4), '每种牌应一直为4张');
+  for (let i = 0; i < 3; i++) {
+    const p = game.players[i];
+    const expected = waitingSize(p) + Number(p.closed || (game.phase === 'discard' && i === game.active) || (game.phase === 'over' && game.result.winner === i));
+    assert.equal(physicalSize(p), expected, '手牌与三张/四张组合的总张数');
+  }
+}
+test('发牌：80张牌守恒，轮换庄家，庄21闲20底19', () => {
+  for (let dealer = 0; dealer < 3; dealer++) {
+    const g = new Game({ random: rng(40 + dealer), dealer });
+    assert.ok(g.deck.length <= 19);
+    assert.equal(g.active, dealer);
+    checkConservation(g);
+  }
+});
+test('吃牌支持顺子、二七十、绞牌，不跨大小组成普通顺子', () => {
+  assert.ok(chiOptions([0, 2], 1).some(g => g.join() === '0,1,2'));
+  assert.ok(chiOptions([6, 9], 1).some(g => g.join() === '1,6,9'));
+  assert.ok(chiOptions([0, 10], 0).some(g => g.join() === '0,0,10'));
+  assert.ok(chiOptions([10, 10], 0).some(g => g.join() === '0,10,10'));
+  assert.equal(chiOptions([0, 12], 1).length, 0);
+  assert.equal(chiOptions([0], 1).length, 0, '缺牌不能吃');
+});
+test('碰、扫、红组的胡数符合本版说明', () => {
+  assert.equal(meldHu(meld([4, 4, 4], 'peng')), 1);
+  assert.equal(meldHu(meld([14, 14, 14], 'peng')), 3);
+  assert.equal(meldHu(meld([4, 4, 4], 'sao')), 3);
+  assert.equal(meldHu(meld([14, 14, 14], 'sao')), 6);
+  assert.equal(meldHu(meld([0, 1, 2])), 3);
+  assert.equal(meldHu(meld([11, 16, 19])), 6);
+  assert.equal(meldHu(meld([2, 3, 4])), 0);
+  assert.equal(meldHu(meld([0, 10, 10])), 0);
+});
+test('胡牌完整分组、起胡门槛与最高胡数选择', () => {
+  const cards = [0, 1, 2, 1, 6, 9, 10, 11, 12, 11, 16, 19, 3, 3, 3, 14, 14, 14, 5, 6, 7];
+  const result = winningHand(cards, [], 10);
+  assert.equal(result.hu, 27);
+  assert.equal(result.groups.length, 7);
+  assert.equal(winningHand(cards, [], 28), null);
+  assert.equal(winningHand(cards.slice(1), [], 0), null);
+  const fixed = [meld([2, 3, 4]), meld([5, 6, 7]), meld([12, 13, 14]), meld([15, 16, 17]), meld([7, 8, 9])];
+  // 两组绞牌也是合法分组，但两组暗刻能取到9胡。
+  assert.equal(winningHand([0, 0, 0, 10, 10, 10], fixed, 0).hu, 9);
+  assert.equal(winningHand([0, 0, 0, 10, 10, 11], fixed, 0), null);
+});
+const sixGroups = () => [meld([3, 4, 5]), meld([6, 7, 8]), meld([10, 11, 12]), meld([13, 14, 15]), meld([16, 17, 18]), meld([9, 9, 9], 'sao')];
+test('胡牌优先于碰牌，即使可碰者更靠近出牌者', () => {
+  const g = new Game({ minimum: 0, random: rng(1) });
+  g.players[0].hand = [0, 4];
+  g.players[1].hand = [0, 0, 8, 18, 19];
+  g.players[1].melds = [];
+  g.players[2].hand = [1, 2];
+  g.players[2].melds = sixGroups();
+  g.discard(0);
+  assert.equal(g.offer().type, 'hu');
+  assert.equal(g.offer().who, 2);
+  g.respond('hu');
+  assert.equal(g.phase, 'over');
+  assert.equal(g.result.winner, 2);
+  assert.equal(g.players[0].discards.length, 0);
+});
+test('碰牌优先于下家吃牌，且过碰后仍可由下家吃', () => {
+  const g = new Game({ random: rng(2) });
+  g.players.forEach(p => { p.hand = []; p.melds = []; p.discards = []; });
+  g.players[0].hand = [1, 18];
+  g.players[1].hand = [0, 2, 7, 8, 14];
+  g.players[2].hand = [1, 1, 9, 15, 17];
+  g.discard(1);
+  assert.equal(g.offer().type, 'peng');
+  assert.equal(g.offer().who, 2);
+  g.respond('pass');
+  assert.equal(g.offer().type, 'chi');
+  assert.equal(g.offer().who, 1);
+  const option = g.offer().options.findIndex(a => a.groups[0].join() === '0,1,2');
+  assert.equal(g.respond('chi', option), true);
+  assert.equal(g.active, 1);
+  assert.equal(g.phase, 'discard');
+  assert.deepEqual(g.players[1].melds[0].cards, [0, 1, 2]);
+  assert.equal(g.players[0].discards.length, 0);
+});
+test('只允许下家吃，错误动作和非法出牌不改变状态', () => {
+  const g = new Game({ random: rng(3) });
+  g.players.forEach(p => { p.hand = []; p.melds = []; p.discards = []; });
+  g.players[0].hand = [1, 4];
+  g.players[1].hand = [10, 14, 19];
+  g.players[2].hand = [0, 2, 17];
+  assert.equal(g.discard(8), false);
+  assert.equal(g.discard(1), true);
+  assert.equal(g.phase, 'draw');
+  assert.equal(g.active, 1);
+  assert.equal(g.respond('peng'), false);
+});
+test('摸牌凑齐三张自动扫，电脑摸牌日志不泄露牌面', () => {
+  const g = new Game({ random: rng(4) });
+  g.active = 1;
+  g.phase = 'draw';
+  g.players[1].hand = [4, 4, ...Array.from({ length: 20 }, (_, i) => i).filter(c => c !== 4).slice(0, 18)];
+  g.players[1].melds = [];
+  g.deck = [4];
+  g.draw();
+  assert.deepEqual(g.players[1].melds[0], meld([4, 4, 4], 'sao'));
+  assert.ok(!g.logs.join('').includes('小5'));
+  assert.equal(g.phase, 'discard');
+});
+test('最后两张不能吃碰；最后三张仍须暗起下牌，胡数不足时封手并交给下家', () => {
+  const g = new Game({ minimum: 15, random: rng(5) });
+  g.players.forEach(p => { p.hand = []; p.melds = []; p.discards = []; });
+  g.players[0].hand = [1, 4];
+  g.players[1].hand = [0, 2];
+  g.discard(1);
+  assert.equal(g.phase, 'draw');
+  g.active = 1;
+  g.phase = 'draw';
+  g.players[1].hand = [4, 4];
+  g.players[1].melds = sixGroups().map(m => ({ ...m, type: 'chi' }));
+  g.deck = [4];
+  g.draw();
+  assert.equal(g.players[1].hand.length, 0);
+  assert.equal(g.players[1].melds.at(-1).type, 'sao');
+  assert.equal(g.players[1].closed, true);
+  assert.equal(g.phase, 'draw');
+  assert.equal(g.active, 2);
+  assert.equal(g.selfWin(), null);
+  assert.equal(g.discard(4), false);
+  g.players[0].closed = true;
+  g.players[2].closed = true;
+  g.nextDraw(2);
+  assert.equal(g.phase, 'over');
+  assert.equal(g.result.reason, 'closed');
+});
+test('最后一张打出仍可响应，底牌空只在下一次摸牌时流局', () => {
+  const g = new Game({ random: rng(6) });
+  g.players.forEach(p => { p.hand = []; p.melds = []; p.discards = []; });
+  g.players[0].hand = [1, 4];
+  g.players[1].hand = [0, 2, 7];
+  g.deck = [];
+  g.discard(1);
+  assert.equal(g.phase, 'claim');
+  g.respond('pass');
+  assert.equal(g.phase, 'draw');
+  g.draw();
+  assert.equal(g.phase, 'over');
+  assert.equal(g.result.winner, null);
+});
+test('180局自动对战：每步牌数守恒、无死循环，三个起胡设置均能结束', () => {
+  let wins = 0;
+  for (let seed = 1; seed <= 180; seed++) {
+    const g = new Game({ random: rng(seed), dealer: seed % 3, minimum: [0, 10, 15][seed % 3] });
+    for (let steps = 0; g.phase !== 'over'; steps++) {
+      assert.ok(steps < 500, '牌局不应卡住，种子：' + seed);
+      checkConservation(g);
+      const offer = g.offer();
+      if (offer?.who === 0) g.respond(offer.type, 0);
+      else if (offer || g.active !== 0) assert.equal(g.stepBot(), true);
+      else if (g.phase === 'draw') g.draw();
+      else if (g.selfWin()) g.hu();
+      else if (g.phase === 'drawChoice') {
+        if (!g.drawChiOptions().length || seed % 3 === 0) g.rejectDraw();
+        else g.keepDraw();
+      }
+      else assert.equal(g.discard(chooseDiscard(g.players[0].hand)), true);
+    }
+    checkConservation(g);
+    if (g.result.winner !== null) {
+      wins++;
+      assert.ok(g.result.hu >= g.minimum);
+      const p = g.players[g.result.winner];
+      assert.equal(p.melds.length + g.result.groups.length, 7);
+    }
+  }
+  assert.ok(wins > 0, '应覆盖胡牌结束路径');
+});
+test('起手四张全部扫穿，多副四张补齐且有配将的胡牌分组', () => {
+  let found = false;
+  for (let seed = 1; seed <= 2000; seed++) {
+    const g = new Game({ random: rng(seed) });
+    checkConservation(g);
+    for (const p of g.players) {
+      assert.ok(counts(p.hand).every(n => n < 4), '手牌中不能遗留未扫的四张');
+      for (const m of p.melds) if (m.type === 'saochuan') assert.equal(m.cards.length, 4);
+      if (p.melds.filter(m => m.cards.length === 4).length > 1) found = true;
+    }
+    if (found && seed > 100) break;
+  }
+  assert.ok(found, '覆盖起手多副四张');
+  const five = [meld([0, 1, 2]), meld([1, 6, 9]), meld([10, 11, 12]), meld([11, 16, 19]), meld([4, 5, 6])];
+  const first = meld([3, 3, 3, 3], 'saochuan');
+  const win = winningHand([14, 14], [first, ...five], 10);
+  assert.ok(win);
+  assert.deepEqual(win.groups, [[14, 14]]);
+  assert.equal(win.hu, 27);
+  assert.equal(winningHand([14, 14, 14], [first, ...five], 0), null, '有四张必须配将');
+  const second = meld([17, 17, 17, 17], 'saochuan');
+  assert.ok(winningHand([14, 14], [first, second, ...five.slice(0, 4)], 10));
+});
+test('首副四张后正常出牌，第二副四张后不出不摸、直接交给下家', () => {
+  for (const type of ['sao', 'peng']) {
+    const g = new Game({ random: rng(7) });
+    g.active = 0; g.phase = 'draw';
+    g.players[0].hand = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+    g.players[0].melds = [meld([4, 4, 4], type)];
+    g.deck = [4];
+    g.draw();
+    assert.equal(g.players[0].melds[0].type, type === 'sao' ? 'saochuan' : 'kaiduo');
+    assert.equal(g.players[0].melds[0].cards.length, 4);
+    assert.equal(g.phase, 'discard');
+  }
+  const g = new Game({ random: rng(8) });
+  g.active = 0; g.phase = 'draw';
+  g.players[0].hand = [0, 1, 2, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16];
+  g.players[0].melds = [meld([3, 3, 3, 3], 'saochuan'), meld([4, 4, 4], 'sao')];
+  g.deck = [19, 4];
+  g.draw();
+  assert.equal(g.phase, 'draw');
+  assert.equal(g.active, 1, '第二副四张应交给下家摸，而非本家续摸');
+  assert.equal(physicalSize(g.players[0]), 21);
+  assert.deepEqual(g.deck, [19], '本家不能额外摸掉下一张底牌');
+  assert.equal(g.players[0].discards.length, 0, '本家不能再出牌');
+  assert.equal(g.drawn, null);
+});
+test('他人打出第四张开舵不可过，四张计胡正确', () => {
+  const g = new Game({ random: rng(9) });
+  g.players.forEach(p => { p.hand = []; p.melds = []; p.discards = []; });
+  g.players[0].hand = [4, 18];
+  g.players[1].hand = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+  g.players[1].melds = [meld([4, 4, 4], 'sao')];
+  g.discard(4);
+  assert.equal(g.offer().type, 'kaiduo');
+  assert.equal(g.respond('pass'), false);
+  assert.equal(g.respond('kaiduo'), true);
+  assert.equal(g.active, 1);
+  assert.equal(g.phase, 'discard');
+  assert.equal(meldHu(g.players[1].melds[0]), 6);
+  assert.equal(meldHu(meld([14, 14, 14, 14], 'kaiduo')), 9);
+  assert.equal(meldHu(meld([14, 14, 14, 14], 'saochuan')), 12);
+});
+test('不能把摸牌自由收作散牌；不能吃时只能胡或直接打出', () => {
+  const g = new Game({ random: rng(10) });
+  g.active = 0; g.phase = 'draw';
+  const original = [0, 2, 5, 8, 12];
+  g.players[0].hand = original.slice(); g.players[0].melds = [];
+  g.deck = [17];
+  g.draw();
+  assert.equal(g.phase, 'drawChoice');
+  assert.deepEqual(g.players[0].hand, original);
+  assert.equal(g.discard(0), false, '摸牌未成组下牌前不能换出旧牌');
+  assert.deepEqual(g.drawChiOptions(), []);
+  assert.equal(g.keepDraw(), false, '不能吃的摸牌不允许收下');
+  assert.deepEqual(g.players[0].hand, original);
+  g.rejectDraw();
+  assert.deepEqual(g.players[0].hand, original);
+  assert.equal(g.last.card, 17);
+  assert.equal(g.drawn, null);
+  g.phase = 'draw'; g.active = 0; g.deck = [1];
+  g.draw();
+  const index = g.drawChiOptions().findIndex(plan => plan.groups[0].join() === '0,1,2');
+  assert.equal(g.keepDraw(index), true);
+  assert.deepEqual(g.players[0].melds[0], { type: 'chi', cards: [0, 1, 2], source: 'draw' });
+  assert.deepEqual(g.players[0].hand, [5, 8, 12]);
+  assert.equal(g.discard(0), false, '已经明示下牌的牌不能重新打出');
+  assert.equal(g.discard(5), true);
+});
+test('自摸吃牌可选择绞牌或二七十，三张均移入明示组合且非法索引不改变状态', () => {
+  const g = new Game({ random: rng(12) });
+  g.active = 0; g.phase = 'draw';
+  g.players[0].hand = [0, 10, 6, 9, 17]; g.players[0].melds = [];
+  g.deck = [0];
+  g.draw();
+  const before = g.players[0].hand.slice();
+  assert.equal(g.keepDraw(999), false);
+  assert.deepEqual(g.players[0].hand, before);
+  const option = g.drawChiOptions().findIndex(plan => plan.groups[0].join() === '0,0,10');
+  assert.equal(g.keepDraw(option), true);
+  assert.deepEqual(g.players[0].hand, [6, 9, 17]);
+  assert.deepEqual(g.players[0].melds[0].cards, [0, 0, 10]);
+  g.phase = 'draw'; g.deck = [1];
+  g.draw();
+  assert.equal(g.keepDraw(), true);
+  assert.deepEqual(g.players[0].melds[1].cards, [1, 6, 9]);
+  assert.deepEqual(g.players[0].hand, [17]);
+});
+test('理牌保持每张牌且不修改手牌，能归拢对子、二七十和绞牌', () => {
+  const hand = [1, 6, 9, 3, 3, 0, 10, 10];
+  const before = hand.slice();
+  const groups = arrangeHand(hand);
+  assert.deepEqual(hand, before);
+  assert.deepEqual(counts(groups.flatMap(g => g.cards)), counts(hand));
+  assert.ok(groups.some(g => g.kind === '二七十'));
+  assert.ok(groups.some(g => g.kind === '对子' && g.cards[0] === 3));
+  assert.ok(groups.some(g => g.kind === '绞牌'));
+});
+test('接到第四张可以直接以开舵后的胡数带将胡牌', () => {
+  const g = new Game({ random: rng(11) });
+  g.players.forEach(p => { p.hand = []; p.melds = []; p.discards = []; });
+  g.players[0].hand = [3, 18];
+  g.players[1].hand = [0, 1, 2, 1, 6, 9, 10, 11, 12, 11, 16, 19, 4, 5, 6, 14, 14];
+  g.players[1].melds = [meld([3, 3, 3], 'sao')];
+  g.discard(3);
+  assert.equal(g.offer().type, 'hu');
+  assert.equal(g.offer().win.hu, 24);
+  g.respond('hu');
+  assert.equal(g.result.winner, 1);
+  assert.equal(g.players[1].melds[0].type, 'kaiduo');
+  assert.equal(g.players[1].melds[0].cards.length, 4);
+  assert.ok(g.result.groups.some(cards => cards.length === 2));
+});
+function scenario() {
+  const g = new Game({ random: rng(50) });
+  g.players.forEach(p => { p.hand = []; p.melds = []; p.discards = []; p.closed = false; p.passed = {}; p.revision = 0; });
+  g.phase = 'discard'; g.active = 0; g.pending = null; g.drawn = null;
+  return g;
+}
+test('吃手中已有同牌必须完成下火，不能配齐或下完无牌可出时不可吃', () => {
+  assert.ok(chiOptions([0, 1, 2, 8], 1).length);
+  assert.deepEqual(chiPlans([0, 1, 2, 8], 1), []);
+  assert.deepEqual(chiPlans([0, 1, 2, 2, 3], 1), [], '下完所有组合还必须能出一张');
+  const hand = [0, 1, 2, 2, 3, 8], before = hand.slice();
+  const plans = chiPlans(hand, 1);
+  const plan = plans.find(p => p.groups[0].join() === '0,1,2');
+  assert.deepEqual(plan.groups, [[0, 1, 2], [1, 2, 3]]);
+  assert.deepEqual(hand, before, '生成方案不能改变手牌');
+  assert.ok(chiPlans([1, 11, 8], 1).some(p => p.groups.length === 1 && p.groups[0].join() === '1,1,11'), '绞牌本身用掉原同牌后不重复下火');
+});
+test('多张同牌须连续下火，枚举的每个方案都真实消耗所有余下同牌', () => {
+  const hand = [1, 1, 0, 2, 2, 3, 6, 9, 8];
+  const plans = chiPlans(hand, 1);
+  assert.ok(plans.some(p => p.groups.length === 3));
+  for (const plan of plans) {
+    const used = counts(plan.groups.flat());
+    used[1]--;
+    const available = counts(hand);
+    assert.ok(used.every((n, c) => n <= available[c]));
+    assert.equal(used[1], available[1], '不能留下未下火的同牌');
+    assert.ok(hand.length - used.reduce((n, c) => n + c, 0) >= 1);
+  }
+});
+test('吃牌与下火一次性明示，非法方案不得改变手牌或过牌记录', () => {
+  const g = scenario();
+  g.players[0].hand = [1, 17];
+  g.players[1].hand = [0, 1, 2, 2, 3, 8];
+  g.discard(1);
+  assert.equal(g.offer().type, 'chi');
+  const before = g.players[1].hand.slice();
+  assert.equal(g.respond('chi', 999), false);
+  assert.deepEqual(g.players[1].hand, before);
+  assert.equal(g.players[1].revision, 0);
+  assert.equal(g.isBlocked(1, 1), false);
+  const index = g.offer().options.findIndex(p => p.groups[0].join() === '0,1,2');
+  assert.equal(g.respond('chi', index), true);
+  assert.deepEqual(g.players[1].hand, [8]);
+  assert.deepEqual(g.players[1].melds.map(m => m.cards), [[0, 1, 2], [1, 2, 3]]);
+  assert.equal(g.players[1].melds[1].fire, true);
+  assert.equal(g.isBlocked(1, 1), false, '接牌者手牌变化，不留下当前过牌限制');
+  assert.equal(g.isBlocked(0, 1), true, '出牌者也记录自己打出的牌');
+  assert.equal(g.isBlocked(2, 1), true, '其他未接牌者同样记录');
+  assert.equal(g.discard(8), true);
+});
+test('别人出牌不接后，未变手牌不能再吃；理牌不解除，实际吃牌后解除', () => {
+  const g = scenario();
+  g.players[0].hand = [1, 1, 17];
+  g.players[1].hand = [0, 2, 8, 18, 19];
+  g.discard(1);
+  assert.equal(g.offer().type, 'chi');
+  assert.equal(g.isBlocked(1, 1), false, '本次牌仍可正常响应，不应提前禁止');
+  g.respond('pass');
+  assert.equal(g.isBlocked(1, 1), true);
+  arrangeHand(g.players[1].hand);
+  g.players[1].hand.reverse();
+  assert.equal(g.isBlocked(1, 1), true, '手牌排序不属于实际变化');
+  g.phase = 'discard'; g.active = 0;
+  g.discard(1);
+  assert.equal(g.offer(), null, '相同牌再次出现不能吃');
+  g.phase = 'discard'; g.active = 0;
+  g.discard(17);
+  assert.equal(g.offer().type, 'chi');
+  assert.equal(g.respond('chi'), true);
+  assert.equal(g.isBlocked(1, 1), false, '实际下牌后解除旧限制');
+  g.phase = 'draw'; g.active = 1; g.deck = [1];
+  g.draw();
+  assert.ok(g.drawChiOptions().length, '实际变化后的手牌可重新吃先前牌');
+});
+test('自己打出或拒收摸牌，手牌没变化时也不能再吃同牌', () => {
+  const g = scenario();
+  g.players[0].hand = [1, 1, 0, 2, 2, 3, 5, 8, 18];
+  g.discard(1);
+  assert.equal(g.isBlocked(0, 1), true);
+  assert.ok(chiPlans(g.players[0].hand, 1).length, '排除下火本身配不齐的原因');
+  const revision = g.players[0].revision;
+  g.phase = 'draw'; g.active = 0; g.deck = [1];
+  g.draw();
+  assert.equal(g.drawChiOptions().length, 0);
+  assert.equal(g.keepDraw(), false);
+  g.rejectDraw();
+  assert.equal(g.players[0].revision, revision, '摸牌直接打出不构成手牌变化');
+  assert.equal(g.isBlocked(0, 1), true);
+});
+test('未改变手牌的过牌限制同时拦截碰牌与接炮、自摸胡牌', () => {
+  for (const action of ['peng', 'hu']) {
+    const g = scenario(), card = action === 'hu' ? 0 : 4;
+    g.minimum = 0;
+    g.players[0].hand = [card, card, 17];
+    g.players[1].hand = action === 'hu' ? [1, 2] : [4, 4, 9, 15, 17];
+    g.players[1].melds = action === 'hu' ? sixGroups() : [];
+    g.discard(card);
+    assert.equal(g.offer().type, action);
+    g.respond('pass');
+    assert.equal(g.isBlocked(1, card), true);
+    g.phase = 'discard'; g.active = 0;
+    g.discard(card);
+    assert.equal(g.offer(), null, '后续同牌不能再' + action);
+    if (action === 'hu') {
+      assert.ok(winningHand([...g.players[1].hand, card], g.players[1].melds, 0));
+      g.phase = 'draw'; g.active = 1; g.deck = [card];
+      g.draw();
+      assert.equal(g.selfWin(), null, '同牌自摸也受未变手牌的限制');
+    }
+  }
+});
+test('第三副四张及接牌开出第二副四张，也跳过本家出摸并轮到成组者下家', () => {
+  const g = scenario();
+  g.players[0].hand = [0, 1, 2, 6, 7, 8, 9, 10, 11, 12];
+  g.players[0].melds = [meld([3, 3, 3, 3], 'saochuan'), meld([4, 4, 4, 4], 'kaiduo'), meld([5, 5, 5], 'sao')];
+  g.phase = 'draw'; g.deck = [18, 5];
+  g.draw();
+  assert.equal(g.active, 1);
+  assert.equal(g.phase, 'draw');
+  assert.deepEqual(g.deck, [18]);
+  assert.equal(physicalSize(g.players[0]), 22);
+  assert.equal(g.players[0].discardHistory.length, 0);
+
+  const other = scenario();
+  other.active = 2;
+  other.players[2].hand = [4, 18];
+  other.players[0].hand = [0, 1, 2, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16];
+  other.players[0].melds = [meld([3, 3, 3, 3], 'saochuan'), meld([4, 4, 4], 'sao')];
+  const remaining = other.deck.length;
+  other.discard(4);
+  assert.equal(other.offer().type, 'kaiduo');
+  assert.equal(other.offer().who, 0);
+  other.respond('kaiduo');
+  assert.equal(other.active, 1, '应为成组者下家，而非回到出牌者或成组者');
+  assert.equal(other.phase, 'draw');
+  assert.equal(other.deck.length, remaining);
+  assert.equal(other.players[0].discardHistory.length, 0);
+  assert.equal(other.players[2].discardHistory[0].claimed, true);
+});
+test('出牌记录按家保留，吃碰取走只移除实际弃牌、不抹掉历史', () => {
+  const g = scenario();
+  g.players[0].hand = [1, 17];
+  g.players[1].hand = [0, 2, 8, 18, 19];
+  g.discard(1);
+  assert.deepEqual(g.players[0].discardHistory, [{ card: 1, claimed: false }]);
+  g.respond('chi');
+  assert.deepEqual(g.players[0].discards, []);
+  assert.deepEqual(g.players[0].discardHistory, [{ card: 1, claimed: true, claimedBy: 1, action: 'chi' }]);
+  g.discard(8);
+  assert.deepEqual(g.players[1].discardHistory, [{ card: 8, claimed: false }]);
+  assert.deepEqual(g.players[1].discards, [8]);
+  assert.deepEqual(g.players[2].discardHistory, []);
+});
