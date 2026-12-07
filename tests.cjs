@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Game, counts, chiOptions, chiPlans, winningHand, meldHu, chooseDiscard, arrangeHand, waitingSize, physicalSize } = require('./game.js');
+const { Game, counts, chiOptions, chiPlans, winningHand, winningOnCard, quadUpgrade, meldHu, chooseDiscard, arrangeHand, waitingSize, physicalSize } = require('./game.js');
 const meld = (cards, type = 'chi') => ({ cards, type });
 function rng(seed) {
   return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -462,12 +462,217 @@ test('出牌记录按家保留，吃碰取走只移除实际弃牌、不抹掉�
   g.players[0].hand = [1, 17];
   g.players[1].hand = [0, 2, 8, 18, 19];
   g.discard(1);
-  assert.deepEqual(g.players[0].discardHistory, [{ card: 1, claimed: false }]);
+  assert.deepEqual(g.players[0].discardHistory, [{ card: 1, source: 'hand', claimed: false }]);
   g.respond('chi');
   assert.deepEqual(g.players[0].discards, []);
-  assert.deepEqual(g.players[0].discardHistory, [{ card: 1, claimed: true, claimedBy: 1, action: 'chi' }]);
+  assert.deepEqual(g.players[0].discardHistory, [{ card: 1, source: 'hand', claimed: true, claimedBy: 1, action: 'chi' }]);
   g.discard(8);
-  assert.deepEqual(g.players[1].discardHistory, [{ card: 8, claimed: false }]);
+  assert.deepEqual(g.players[1].discardHistory, [{ card: 8, source: 'hand', claimed: false }]);
   assert.deepEqual(g.players[1].discards, [8]);
   assert.deepEqual(g.players[2].discardHistory, []);
+});
+test('四张升级矩阵：暗起可接任意来源，明碰只接摸牌；暗扫和明开胡数不同', () => {
+  for (const card of [4, 14]) {
+    for (const type of ['sao', 'peng']) {
+      const p = { hand: [], melds: [meld([card, card, card], type)] };
+      const self = quadUpgrade(p, card, 'draw', true);
+      const external = quadUpgrade(p, card, 'draw');
+      assert.equal(self.type, type === 'sao' ? 'saochuan' : 'kaiduo');
+      assert.equal(external.type, 'kaiduo');
+      assert.equal(meldHu(meld(Array(4).fill(card), self.type)), type === 'sao' ? (card < 10 ? 9 : 12) : (card < 10 ? 6 : 9));
+      const hand = quadUpgrade(p, card, 'hand');
+      if (type === 'sao') assert.equal(hand.type, 'kaiduo');
+      else assert.equal(hand, null, '明碰不能接手打的第四张开舵');
+    }
+  }
+});
+test('别人刚摸第四张，就能明开舵，无需等其选择吃或打出', () => {
+  for (const type of ['sao', 'peng']) {
+    const g = scenario();
+    g.phase = 'draw'; g.deck = [4];
+    g.players[0].hand = [3, 5, 8]; // 摸牌者本来可以吃，但开舵优先。
+    g.players[1].hand = Array.from({ length: 20 }, (_, c) => c).filter(c => c !== 4).slice(0, 17);
+    g.players[1].melds = [meld([4, 4, 4], type)];
+    g.draw();
+    assert.equal(g.phase, 'claim');
+    assert.equal(g.offer().who, 1);
+    assert.equal(g.offer().type, 'kaiduo');
+    assert.equal(g.pending.origin, 'draw');
+    assert.equal(g.pending.source, 'draw');
+    assert.equal(g.drawn.public, true);
+    assert.equal(g.keepDraw(), false);
+    assert.equal(g.rejectDraw(), false);
+    assert.equal(g.players[0].discardHistory.length, 0, '刚摸出不属于弃牌');
+    g.respond('kaiduo');
+    assert.deepEqual(g.players[0].hand, [3, 5, 8]);
+    assert.equal(g.players[1].melds[0].type, 'kaiduo');
+    assert.equal(g.players[1].melds[0].cards.length, 4);
+    assert.equal(g.drawn, null);
+    assert.equal(g.last.claimedBy, 1);
+    assert.equal(g.last.origin, 'draw');
+    assert.equal(g.players[0].discards.length, 0);
+    assert.equal(g.players[0].discardHistory.length, 0, '不能把被直接接走的摸牌记为手打弃牌');
+  }
+});
+test('别人从手上打出的第四张，只能给暗起开舵，不能给明碰开舵', () => {
+  for (const type of ['sao', 'peng']) {
+    const g = scenario();
+    g.players[0].hand = [4, 18];
+    g.players[1].hand = Array.from({ length: 20 }, (_, c) => c).filter(c => c !== 4).slice(0, 17);
+    g.players[1].melds = [meld([4, 4, 4], type)];
+    g.discard(4);
+    assert.equal(g.last.source, 'hand');
+    if (type === 'sao') {
+      assert.equal(g.offer().type, 'kaiduo');
+      g.respond('kaiduo');
+      assert.equal(g.players[1].melds[0].type, 'kaiduo');
+    } else {
+      assert.ok(!g.pending?.queue.some(offer => offer.type === 'kaiduo'), '只能禁止非法开舵，不应误禁其他合法动作');
+      assert.equal(g.players[1].melds[0].type, 'peng');
+      assert.equal(g.players[1].melds[0].cards.length, 3);
+      assert.deepEqual(g.players[0].discards, [4]);
+    }
+  }
+});
+function drawWithHuAndQuad() {
+  const g = scenario();
+  g.phase = 'draw'; g.deck = [4];
+  g.players[0].hand = [3, 5, 8];
+  g.players[1].hand = Array.from({ length: 20 }, (_, c) => c).filter(c => c !== 4).slice(0, 17);
+  g.players[1].melds = [meld([4, 4, 4], 'peng')];
+  g.players[2].hand = [3, 5];
+  g.players[2].melds = [meld([0, 1, 2]), meld([6, 7, 8]), meld([10, 11, 12]), meld([13, 14, 15]), meld([16, 17, 18]), meld([9, 9, 9], 'sao')];
+  return g;
+}
+test('刚摸出第四张时，任何一家合法胡牌均优先于明开舵', () => {
+  const g = drawWithHuAndQuad();
+  g.draw();
+  assert.equal(g.offer().who, 2, '可开舵者虽更靠近，也须先让胡牌');
+  assert.equal(g.offer().type, 'hu');
+  g.respond('hu');
+  assert.equal(g.result.winner, 2);
+  assert.equal(g.result.how, '摸牌胡');
+  assert.equal(g.players[1].melds[0].type, 'peng');
+  assert.equal(g.players[1].melds[0].cards.length, 3);
+  assert.equal(g.players[0].discardHistory.length, 0);
+});
+test('刚摸牌的胡牌机会放弃后，才执行已排队的明开舵', () => {
+  const g = drawWithHuAndQuad();
+  g.draw();
+  g.respond('pass');
+  assert.equal(g.offer().who, 1);
+  assert.equal(g.offer().type, 'kaiduo');
+  g.respond('kaiduo');
+  assert.equal(g.players[1].melds[0].cards.length, 4);
+  assert.equal(g.players[2].hand.length, 2);
+  assert.equal(g.result, null);
+});
+test('胡牌试算遵守第四张来源，不能借非法明碰升级抬高胡数', () => {
+  const p = { hand: [0, 1, 2, 1, 6, 9, 10, 11, 12, 11, 16, 19, 5, 6, 7, 13, 13], melds: [meld([4, 4, 4], 'peng')] };
+  const before = JSON.stringify(p);
+  assert.equal(winningOnCard(p, 4, 10, 'hand'), null);
+  assert.equal(winningOnCard(p, 4, 10, 'draw').hu, 24);
+  p.melds[0].type = 'sao';
+  assert.equal(winningOnCard(p, 4, 10, 'hand').hu, 24);
+  assert.equal(winningOnCard(p, 4, 10, 'draw').hu, 24);
+  assert.equal(winningOnCard(p, 4, 10, 'draw', true), null, '自摸须先暗扫，不能在强制下牌之前抢胡');
+  assert.equal(winningHand(p.hand, [meld([4, 4, 4, 4], 'saochuan')], 10).hu, 27, '先暗扫下牌后，用完整新牌型再判断胡');
+  p.melds[0].type = 'peng';
+  assert.equal(JSON.stringify(p), before, '试算不得实际升级组合或取走手牌');
+});
+test('摸牌直接打出与从手牌打出，来源完整保留在弃牌记录中', () => {
+  const g = scenario();
+  g.players[0].hand = [0, 2, 5, 8, 12];
+  g.phase = 'draw'; g.deck = [17];
+  g.draw();
+  g.rejectDraw();
+  assert.equal(g.last.source, 'draw');
+  assert.equal(g.players[0].discardHistory[0].source, 'draw');
+  g.active = 0; g.phase = 'discard';
+  g.discard(0);
+  assert.equal(g.last.source, 'hand');
+  assert.equal(g.players[0].discardHistory[1].source, 'hand');
+});
+test('摸牌者放弃本次胡牌后，不会在同一次未变化的摸牌上重复提示胡', () => {
+  const g = scenario();
+  g.players[0].hand = [3, 5];
+  g.players[0].melds = [meld([0, 1, 2]), meld([6, 7, 8]), meld([10, 11, 12]), meld([13, 14, 15]), meld([16, 17, 18]), meld([9, 9, 9], 'sao')];
+  g.phase = 'draw'; g.deck = [4];
+  g.draw();
+  assert.equal(g.offer().type, 'hu');
+  assert.equal(g.offer().who, 0);
+  g.respond('pass');
+  assert.equal(g.phase, 'drawChoice');
+  assert.equal(g.selfWin(), null);
+  assert.equal(g.rejectDraw(), true);
+});
+function fiveScoringGroups() {
+  return [meld([0, 1, 2]), meld([1, 6, 9]), meld([10, 11, 12]), meld([11, 16, 19]), meld([13, 14, 15])];
+}
+function waitingWithThreeEights(type) {
+  return type === 'hand' ? { hand: [7, 7, 7, 5, 6], melds: fiveScoringGroups() } : { hand: [5, 6], melds: [...fiveScoringGroups(), meld([7, 7, 7], type)] };
+}
+test('破扫胡：三个小8加小6小7，别人摸小8可先按678胡，不强迫先开舵', () => {
+  for (const type of ['peng', 'sao', 'hand']) {
+    const g = scenario(), ready = waitingWithThreeEights(type);
+    Object.assign(g.players[1], ready);
+    g.players[0].hand = [2, 8, 18];
+    g.phase = 'draw'; g.deck = [7];
+    g.draw();
+    assert.equal(g.offer().type, 'hu');
+    assert.equal(g.offer().who, 1);
+    assert.ok(g.offer().win.groups.some(cards => cards.join() === '5,6,7'));
+    assert.equal(g.offer().win.upgrade, undefined, '这次胡牌不能误计成四张升级');
+    assert.equal(g.offer().win.breakSao, true);
+    g.respond('hu');
+    assert.equal(g.result.winner, 1);
+    assert.equal(g.result.how, '破扫胡');
+    assert.ok(g.logs[0].includes('破扫胡'));
+    assert.equal(g.players[1].melds.some(m => m.cards.length === 4), false);
+    if (type !== 'hand') assert.equal(g.players[1].melds.at(-1).type, type);
+  }
+});
+test('三个小8加小6小7：自己摸小8必须先四张成组，不能拿第四张凑678胡', () => {
+  for (const type of ['peng', 'sao', 'hand']) {
+    const g = scenario(), ready = waitingWithThreeEights(type);
+    Object.assign(g.players[0], ready);
+    assert.ok(winningHand([...ready.hand, 7], ready.melds, 10), '普通拆组原本可以凑678，但自摸不得走这条路径');
+    g.phase = 'draw'; g.deck = [7];
+    g.draw();
+    assert.equal(g.offer(), null);
+    assert.equal(g.phase, 'discard');
+    assert.equal(g.active, 0);
+    assert.equal(g.selfWin(), null);
+    assert.deepEqual(g.players[0].hand, [5, 6]);
+    const quad = g.players[0].melds.find(m => m.cards[0] === 7);
+    assert.equal(quad.cards.length, 4);
+    assert.equal(quad.type, type === 'peng' ? 'kaiduo' : 'saochuan');
+  }
+});
+function waitingWithTwoEights() {
+  return { hand: [7, 7, 5, 6], melds: [meld([14, 14, 14, 14], 'saochuan'), ...fiveScoringGroups().slice(0, 4)] };
+}
+test('两个小8加小6小7：自己摸小8须先暗起，不能拆第三张去凑678加一对8', () => {
+  const g = scenario(), ready = waitingWithTwoEights();
+  Object.assign(g.players[0], ready);
+  assert.ok(winningHand([...ready.hand, 7], ready.melds, 10));
+  g.phase = 'draw'; g.deck = [7];
+  g.draw();
+  assert.equal(g.offer(), null);
+  assert.equal(g.selfWin(), null);
+  assert.deepEqual(g.players[0].hand, [5, 6]);
+  assert.deepEqual(g.players[0].melds.at(-1), meld([7, 7, 7], 'sao'));
+});
+test('两个小8加小6小7：别人摸小8仍可先按678加一对8胡', () => {
+  const g = scenario(), ready = waitingWithTwoEights();
+  Object.assign(g.players[1], ready);
+  g.players[0].hand = [2, 8, 18];
+  g.phase = 'draw'; g.deck = [7];
+  g.draw();
+  assert.equal(g.offer().type, 'hu');
+  assert.equal(g.offer().who, 1);
+  assert.ok(g.offer().win.groups.some(cards => cards.join() === '5,6,7'));
+  assert.ok(g.offer().win.groups.some(cards => cards.join() === '7,7'));
+  g.respond('hu');
+  assert.equal(g.result.winner, 1);
 });

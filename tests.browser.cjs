@@ -11,7 +11,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function main() {
   const executable = process.argv[2];
   if (!executable) throw new Error('请提供 Chrome 或 Edge 可执行文件路径');
-  const testSeed = Number(process.argv[4] || 11);
+  const testSeed = Number(process.argv[4] || 232);
   if (!Number.isSafeInteger(testSeed) || testSeed < 0 || testSeed > 0xffffffff) throw new Error('无效测试种子');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'guilin-zipai-'));
   const child = spawn(executable, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -216,7 +216,7 @@ async function main() {
           if (before !== after) throw new Error('直接打出摸牌后原手牌发生变化');
           return 'reject';
         }
-        const claim = buttons.find(b => /^(开舵|碰|吃|摸一张|结算流局)/.test(b.textContent));
+        const claim = buttons.find(b => /^(明开舵|开舵|碰|吃|摸一张|结算流局)/.test(b.textContent));
         if (claim) {
           const count = document.querySelectorAll('#hand button').length;
           const before = document.querySelectorAll('#self-melds .meld').length;
@@ -244,7 +244,12 @@ async function main() {
     const fireworks = await evaluate(`(() => { const c=document.getElementById('fireworks'); const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let pixels=0; for(let i=3;i<data.length;i+=4) if(data[i]) pixels++; return { running:c.dataset.running, winner:c.dataset.winner, pixels, passThrough:getComputedStyle(c).pointerEvents, banner:document.getElementById('win-celebration').textContent, button:!!document.querySelector('#actions button') }; })()`);
     assert.equal(fireworks.running, 'true', '胡牌应播放烟花');
     assert.ok(fireworks.pixels > 200, '烟花画布必须实际画出展开的粒子');
-    assert.ok(fireworks.banner.includes('胡牌'));
+    assert.ok(/胡牌|破扫胡/.test(fireworks.banner));
+    if (process.argv[5]) {
+      assert.ok(fireworks.banner.includes(process.argv[5]), '胡牌横幅应标明指定胡法');
+      assert.equal(await evaluate('document.querySelector("#result h2").textContent.includes(' + JSON.stringify(process.argv[5]) + ')'), true);
+      assert.equal(await evaluate('document.querySelector("#logs li").textContent.includes(' + JSON.stringify(process.argv[5]) + ')'), true);
+    }
     assert.equal(fireworks.passThrough, 'none');
     assert.equal(fireworks.button, true, '庆祝特效不应挡住下一局');
     const localCelebration = await evaluate(`(() => {
