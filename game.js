@@ -11,6 +11,11 @@
   const face = c => big(c) ? '壹贰叁肆伍陆柒捌玖拾'[c % 10] : String(rank(c));
   const label = c => (big(c) ? '大' : '小') + face(c);
   const sorted = cards => cards.slice().sort((a, b) => a - b);
+  function leadFirst(cards, lead) {
+    const ordered = sorted(cards), index = ordered.indexOf(lead);
+    if (index >= 0) ordered.unshift(...ordered.splice(index, 1));
+    return ordered;
+  }
   function counts(cards) {
     const out = Array(20).fill(0);
     cards.forEach(c => out[c]++);
@@ -82,7 +87,7 @@
     const needed = plan.groups.flat();
     needed.splice(needed.indexOf(card), 1);
     needed.forEach(c => remove(player.hand, c));
-    plan.groups.forEach((group, index) => player.melds.push({ type: 'chi', cards: sorted(group), ...(source === 'draw' ? { source } : {}), ...(index ? { fire: true } : {}) }));
+    plan.groups.forEach((group, index) => player.melds.push({ type: 'chi', cards: sorted(group), leadCard: card, ...(source === 'draw' ? { source } : {}), ...(index ? { fire: true } : {}) }));
   }
   function meldHu(meld) {
     if (meld.type === 'saochuan') return big(meld.cards[0]) ? 12 : 9;
@@ -396,8 +401,8 @@
       const p = this.players[this.active];
       layChi(p, this.drawn.card, plan, 'draw');
       this.changed(this.active);
-      this.log(p.name + '自摸吃牌，明示下牌：' + plan.groups[0].map(label).join('、') + '。');
-      for (const group of plan.groups.slice(1)) this.log(p.name + '下火：' + group.map(label).join('、') + '。');
+      this.log(p.name + '自摸吃牌，明示下牌：' + leadFirst(plan.groups[0], this.drawn.card).map(label).join('、') + '。');
+      for (const group of plan.groups.slice(1)) this.log(p.name + '下火：' + leadFirst(group, this.drawn.card).map(label).join('、') + '。');
       this.drawn = null;
       this.phase = 'discard';
       this.message = p.name + '出牌';
@@ -559,8 +564,8 @@
       this.changed(offer.who);
       this.takeDiscard(pending.from, offer.who, action);
       this.last.claimed = true;
-      this.log(player.name + (action === 'peng' ? '碰' : '吃') + '：' + plan.groups[0].map(label).join('、') + '。');
-      for (const group of plan.groups.slice(1)) this.log(player.name + '下火：' + group.map(label).join('、') + '。');
+      this.log(player.name + (action === 'peng' ? '碰' : '吃') + '：' + leadFirst(plan.groups[0], pending.card).map(label).join('、') + '。');
+      for (const group of plan.groups.slice(1)) this.log(player.name + '下火：' + leadFirst(group, pending.card).map(label).join('、') + '。');
       this.active = offer.who;
       this.pending = null;
       this.lastDraw = null;
@@ -611,5 +616,5 @@
       return false;
     }
   }
-  return { Game, rank, big, face, label, sorted, counts, chiOptions, chiPlans, meldHu, sequenceHu, winningHand, chooseDiscard, handPotential, arrangeHand, quadCount, waitingSize, physicalSize, quadUpgrade, winningOnCard, NAMES };
+  return { Game, rank, big, face, label, sorted, leadFirst, counts, chiOptions, chiPlans, meldHu, sequenceHu, winningHand, chooseDiscard, handPotential, arrangeHand, quadCount, waitingSize, physicalSize, quadUpgrade, winningOnCard, NAMES };
 });

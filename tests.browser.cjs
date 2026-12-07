@@ -198,6 +198,9 @@ async function main() {
         for (const meld of document.querySelectorAll('[data-meld="chi"][data-source="draw"]')) {
           if (meld.querySelectorAll('.tile').length !== 3 || meld.querySelector('.hidden-tile')) throw new Error('自摸吃牌必须明示三张');
         }
+        for (const meld of document.querySelectorAll('[data-meld="chi"][data-lead-card]')) {
+          if (meld.querySelector('.tile').dataset.value !== meld.dataset.leadCard) throw new Error('吃进的牌必须排在明示组合最前面');
+        }
         const buttons = Array.from(document.querySelectorAll('#actions button:not(:disabled)'));
         if (buttons.some(b => /^收下/.test(b.textContent))) throw new Error('不得出现自由收下散牌入口');
         const hu = buttons.find(b => /^胡/.test(b.textContent));

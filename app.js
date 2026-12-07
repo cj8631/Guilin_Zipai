@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const { Game, rank, big, face, label, meldHu, arrangeHand, NAMES } = window.Zipai;
+  const { Game, rank, big, face, label, leadFirst, meldHu, arrangeHand, NAMES } = window.Zipai;
   const $ = id => document.getElementById(id);
   let game, timer = null, selectedIndex = null;
   let arrangement = 'size', arrangementKey = '';
@@ -39,8 +39,14 @@
     if (index !== undefined) el.dataset.meldIndex = index;
     if (meld.source) el.dataset.source = meld.source;
     if (meld.fire) el.dataset.fire = 'true';
+    if (meld.leadCard !== undefined) el.dataset.leadCard = meld.leadCard;
     el.append(node('span', 'meld-label', title + (hidden ? '' : ' ' + meldHu(meld) + '胡')));
-    meld.cards.forEach(c => el.append(tile(c, false, hidden)));
+    const displayed = meld.leadCard !== undefined ? leadFirst(meld.cards, meld.leadCard) : meld.cards;
+    displayed.forEach((c, i) => {
+      const card = tile(c, false, hidden);
+      if (!hidden && i === 0 && meld.leadCard !== undefined) card.title = label(c) + (meld.fire ? ' · 下火同牌' : ' · 本组吃进的牌');
+      el.append(card);
+    });
     return el;
   }
   function discardView(player, who) {
@@ -139,7 +145,7 @@
     if (index >= 0) {
       const group = root.querySelector('.meld[data-meld-index="' + index + '"]');
       const matches = group?.querySelectorAll('.tile[data-value="' + move.card + '"]');
-      if (matches?.length) return matches[matches.length - 1];
+      if (matches?.length) return group.dataset.leadCard === String(move.card) ? matches[0] : matches[matches.length - 1];
       if (group) return group;
     }
     return root.querySelector('#hand .tile[data-value="' + move.card + '"]') || root.querySelector('.player-current');
@@ -348,8 +354,8 @@
     game = new Game({ minimum: $('minimum').value, dealer: nextDealer ?? 0 });
     render();
   }
-  function chiText(plan) {
-    return plan.groups.map((group, index) => (index ? '下火 ' : '') + group.map(label).join(' / ')).join('；');
+  function chiText(plan, card) {
+    return plan.groups.map((group, index) => (index ? '下火 ' : '') + leadFirst(group, card).map(label).join(' / ')).join('；');
   }
   function drawActions() {
     const area = $('actions');
@@ -366,7 +372,7 @@
       const source = NAMES[game.pending.from] + (game.pending.origin === 'draw' ? '刚摸出' : (game.pending.source === 'draw' ? '摸牌直接打出' : '从手牌打出')) + label(game.pending.card);
       if (offer.type === 'chi') {
         offer.options.forEach((plan, i) => {
-          const b = addButton(area, '吃 ' + chiText(plan), () => act(() => game.respond('chi', i)));
+          const b = addButton(area, '吃 ' + chiText(plan, game.pending.card), () => act(() => game.respond('chi', i)));
           b.dataset.fireCount = plan.groups.length - 1;
         });
         hint.textContent = source + '。选择完整方案，吃牌与需要下火的组合会一起明示下牌；也可过。';
@@ -389,7 +395,7 @@
       if (win) addButton(area, '胡 · ' + win.hu + '胡', () => act(() => game.hu()), 'hu');
       const options = game.drawChiOptions();
       options.forEach((plan, index) => {
-        const b = addButton(area, '吃并下牌 ' + chiText(plan), () => act(() => game.keepDraw(index)));
+        const b = addButton(area, '吃并下牌 ' + chiText(plan, game.drawn.card), () => act(() => game.keepDraw(index)));
         b.dataset.fireCount = plan.groups.length - 1;
       });
       addButton(area, '不要，直接打出', () => act(() => game.rejectDraw()), 'secondary');

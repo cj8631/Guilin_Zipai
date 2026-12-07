@@ -220,6 +220,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
         <li><strong>摸牌明暗：</strong>不能暗起、暗扫的普通摸牌必须亮牌，不作为暗牌藏在摸牌者牌区。真正自己摸到第三张可暗起，暗起三张自摸第四张可暗扫，下成暗组后对另外两家隐藏；明碰升级则为明开舵。例：你手里已有两个以上小8，别人摸到小8时不可能再凑出暗起，因此他摸出的该张必亮；他普通吃牌也须明示下牌。</li>
         <li><strong>理牌与拖动：</strong>“大小排序”按大小与数值排列，“组合理牌”自动归拢顺子、对子等。可直接拖动单张到其他牌前调整顺序，或拖进某个组合；拖到下方虚线区会新建组合。拖动组名可移动整组，拖到虚线区则移到最后。组名获得焦点后也可按左右箭头换位。拖动后自动进入“手动理牌”，吃碰或出牌后保留剩余分组；自动理牌按钮会重新整理。所有理牌只调整显示，不算实际下牌，不解除过牌限制。</li>
         <li><strong>吃与下火：</strong>可吃自己的摸牌或上家打出的牌，支持同大小连续三张、二七十、同数绞牌。吃后手中若还有与来牌完全相同的牌，必须将其另配两张组成合法吃牌一起下火；若还有同牌则继续下火。全部组合一起明示下牌并锁定，之后出一张散牌。配不齐下火、或下完无牌可出时不能吃；若直接成胡则走胡牌入口。主吃本身已用掉原同牌时，不重复下火。</li>
+        <li><strong>明示顺序：</strong>吃进的那张牌必须排在组合最前面，其他两张按数值排列。例：用大壹、大贰吃大叁，显示“大叁、大壹、大贰”；用大贰、大叁吃大壹，显示“大壹、大贰、大叁”。自摸吃牌、接牌吃牌、按钮方案和记录均同步此顺序，下火组合也把同牌放在前面。顺序只用于显示，不改变胡数。</li>
         <li><strong>过牌限制：</strong>自己或别人打出某张牌，自己当次没有吃、碰、胡，就记住这张牌；自己的手牌未实际变化前，后续同牌不能吃、碰、胡，自摸吃与自摸胡也受限。实际出手牌、吃碰下牌、暗起或四张升级后解除旧限制；新打出的牌会重新记住。理牌、等待、摸牌后直接打出，都不解除限制。暗起和四张成组仍按强制规则处理。限制牌仅在自己的手牌区提示。</li>
         <li><strong>碰与暗起：</strong>手上两张相同牌可碰他人打出的第三张；起手或自摸凑三张自动暗起（扫），三张必须移到下牌区。自己能看见牌面，另外两家只看到三张暗牌，结束后公开。扫穿同样隐藏牌面。下牌后不能拆开。最后两张散牌不再吃碰；最后三张仍须暗起，若七组全下完却不足起胡数，本版标为封手，该家本局不再摸吃碰，由其他人继续。</li>
         <li><strong>四张同牌：</strong>起手四张一起暗扫（扫穿）。暗起的三张：自己摸第四张为暗扫；别人摸出或从手牌打出的第四张为明开舵。明碰的三张：只可接自己或别人摸出的第四张明开舵，不能接手牌打出的第四张开舵。第一副四张正常出牌；第二副及以后成组时，不出牌也不摸牌，直接轮到下家摸。起手第二副起各补一张。</li>
@@ -234,7 +235,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       </ul>
       <p>全程无需联网、账号或安装。设置中的起胡数从下一局生效。电脑每次行动采用随机延迟，默认正常速度为 1.2～2.8 秒，可随时切换快慢，立即生效。</p>
     </details>
-    <footer>桂林字牌 · 离线基础版 v0.10　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
+    <footer>桂林字牌 · 离线基础版 v0.11　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
   </main>
   <div id="card-motion-layer" aria-hidden="true"></div>
   <div id="celebration-assets" hidden><canvas id="fireworks" aria-hidden="true" hidden></canvas><div id="win-celebration" aria-hidden="true" hidden></div></div>
@@ -253,6 +254,11 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
   const face = c => big(c) ? '壹贰叁肆伍陆柒捌玖拾'[c % 10] : String(rank(c));
   const label = c => (big(c) ? '大' : '小') + face(c);
   const sorted = cards => cards.slice().sort((a, b) => a - b);
+  function leadFirst(cards, lead) {
+    const ordered = sorted(cards), index = ordered.indexOf(lead);
+    if (index >= 0) ordered.unshift(...ordered.splice(index, 1));
+    return ordered;
+  }
   function counts(cards) {
     const out = Array(20).fill(0);
     cards.forEach(c => out[c]++);
@@ -324,7 +330,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     const needed = plan.groups.flat();
     needed.splice(needed.indexOf(card), 1);
     needed.forEach(c => remove(player.hand, c));
-    plan.groups.forEach((group, index) => player.melds.push({ type: 'chi', cards: sorted(group), ...(source === 'draw' ? { source } : {}), ...(index ? { fire: true } : {}) }));
+    plan.groups.forEach((group, index) => player.melds.push({ type: 'chi', cards: sorted(group), leadCard: card, ...(source === 'draw' ? { source } : {}), ...(index ? { fire: true } : {}) }));
   }
   function meldHu(meld) {
     if (meld.type === 'saochuan') return big(meld.cards[0]) ? 12 : 9;
@@ -638,8 +644,8 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       const p = this.players[this.active];
       layChi(p, this.drawn.card, plan, 'draw');
       this.changed(this.active);
-      this.log(p.name + '自摸吃牌，明示下牌：' + plan.groups[0].map(label).join('、') + '。');
-      for (const group of plan.groups.slice(1)) this.log(p.name + '下火：' + group.map(label).join('、') + '。');
+      this.log(p.name + '自摸吃牌，明示下牌：' + leadFirst(plan.groups[0], this.drawn.card).map(label).join('、') + '。');
+      for (const group of plan.groups.slice(1)) this.log(p.name + '下火：' + leadFirst(group, this.drawn.card).map(label).join('、') + '。');
       this.drawn = null;
       this.phase = 'discard';
       this.message = p.name + '出牌';
@@ -801,8 +807,8 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       this.changed(offer.who);
       this.takeDiscard(pending.from, offer.who, action);
       this.last.claimed = true;
-      this.log(player.name + (action === 'peng' ? '碰' : '吃') + '：' + plan.groups[0].map(label).join('、') + '。');
-      for (const group of plan.groups.slice(1)) this.log(player.name + '下火：' + group.map(label).join('、') + '。');
+      this.log(player.name + (action === 'peng' ? '碰' : '吃') + '：' + leadFirst(plan.groups[0], pending.card).map(label).join('、') + '。');
+      for (const group of plan.groups.slice(1)) this.log(player.name + '下火：' + leadFirst(group, pending.card).map(label).join('、') + '。');
       this.active = offer.who;
       this.pending = null;
       this.lastDraw = null;
@@ -853,7 +859,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       return false;
     }
   }
-  return { Game, rank, big, face, label, sorted, counts, chiOptions, chiPlans, meldHu, sequenceHu, winningHand, chooseDiscard, handPotential, arrangeHand, quadCount, waitingSize, physicalSize, quadUpgrade, winningOnCard, NAMES };
+  return { Game, rank, big, face, label, sorted, leadFirst, counts, chiOptions, chiPlans, meldHu, sequenceHu, winningHand, chooseDiscard, handPotential, arrangeHand, quadCount, waitingSize, physicalSize, quadUpgrade, winningOnCard, NAMES };
 });
 
 </script>
@@ -957,7 +963,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
 <script>
 (function () {
   'use strict';
-  const { Game, rank, big, face, label, meldHu, arrangeHand, NAMES } = window.Zipai;
+  const { Game, rank, big, face, label, leadFirst, meldHu, arrangeHand, NAMES } = window.Zipai;
   const $ = id => document.getElementById(id);
   let game, timer = null, selectedIndex = null;
   let arrangement = 'size', arrangementKey = '';
@@ -996,8 +1002,14 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     if (index !== undefined) el.dataset.meldIndex = index;
     if (meld.source) el.dataset.source = meld.source;
     if (meld.fire) el.dataset.fire = 'true';
+    if (meld.leadCard !== undefined) el.dataset.leadCard = meld.leadCard;
     el.append(node('span', 'meld-label', title + (hidden ? '' : ' ' + meldHu(meld) + '胡')));
-    meld.cards.forEach(c => el.append(tile(c, false, hidden)));
+    const displayed = meld.leadCard !== undefined ? leadFirst(meld.cards, meld.leadCard) : meld.cards;
+    displayed.forEach((c, i) => {
+      const card = tile(c, false, hidden);
+      if (!hidden && i === 0 && meld.leadCard !== undefined) card.title = label(c) + (meld.fire ? ' · 下火同牌' : ' · 本组吃进的牌');
+      el.append(card);
+    });
     return el;
   }
   function discardView(player, who) {
@@ -1096,7 +1108,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     if (index >= 0) {
       const group = root.querySelector('.meld[data-meld-index="' + index + '"]');
       const matches = group?.querySelectorAll('.tile[data-value="' + move.card + '"]');
-      if (matches?.length) return matches[matches.length - 1];
+      if (matches?.length) return group.dataset.leadCard === String(move.card) ? matches[0] : matches[matches.length - 1];
       if (group) return group;
     }
     return root.querySelector('#hand .tile[data-value="' + move.card + '"]') || root.querySelector('.player-current');
@@ -1305,8 +1317,8 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     game = new Game({ minimum: $('minimum').value, dealer: nextDealer ?? 0 });
     render();
   }
-  function chiText(plan) {
-    return plan.groups.map((group, index) => (index ? '下火 ' : '') + group.map(label).join(' / ')).join('；');
+  function chiText(plan, card) {
+    return plan.groups.map((group, index) => (index ? '下火 ' : '') + leadFirst(group, card).map(label).join(' / ')).join('；');
   }
   function drawActions() {
     const area = $('actions');
@@ -1323,7 +1335,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       const source = NAMES[game.pending.from] + (game.pending.origin === 'draw' ? '刚摸出' : (game.pending.source === 'draw' ? '摸牌直接打出' : '从手牌打出')) + label(game.pending.card);
       if (offer.type === 'chi') {
         offer.options.forEach((plan, i) => {
-          const b = addButton(area, '吃 ' + chiText(plan), () => act(() => game.respond('chi', i)));
+          const b = addButton(area, '吃 ' + chiText(plan, game.pending.card), () => act(() => game.respond('chi', i)));
           b.dataset.fireCount = plan.groups.length - 1;
         });
         hint.textContent = source + '。选择完整方案，吃牌与需要下火的组合会一起明示下牌；也可过。';
@@ -1346,7 +1358,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       if (win) addButton(area, '胡 · ' + win.hu + '胡', () => act(() => game.hu()), 'hu');
       const options = game.drawChiOptions();
       options.forEach((plan, index) => {
-        const b = addButton(area, '吃并下牌 ' + chiText(plan), () => act(() => game.keepDraw(index)));
+        const b = addButton(area, '吃并下牌 ' + chiText(plan, game.drawn.card), () => act(() => game.keepDraw(index)));
         b.dataset.fireCount = plan.groups.length - 1;
       });
       addButton(area, '不要，直接打出', () => act(() => game.rejectDraw()), 'secondary');

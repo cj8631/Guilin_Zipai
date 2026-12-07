@@ -268,7 +268,7 @@ test('不能把摸牌自由收作散牌；不能吃时只能胡或直接打出',
   g.draw();
   const index = g.drawChiOptions().findIndex(plan => plan.groups[0].join() === '0,1,2');
   assert.equal(g.keepDraw(index), true);
-  assert.deepEqual(g.players[0].melds[0], { type: 'chi', cards: [0, 1, 2], source: 'draw' });
+  assert.deepEqual(g.players[0].melds[0], { type: 'chi', cards: [0, 1, 2], leadCard: 1, source: 'draw' });
   assert.deepEqual(g.players[0].hand, [5, 8, 12]);
   assert.equal(g.discard(0), false, '已经明示下牌的牌不能重新打出');
   assert.equal(g.discard(5), true);
@@ -690,7 +690,7 @@ test('自己手有两个小8，别人摸出小8必须是明牌，不能暗起到
   assert.equal(g.players[1].melds.length, 0);
   assert.ok(g.logs[0].includes('小8（明牌）'));
   assert.equal(g.keepDraw(), true);
-  assert.deepEqual(g.players[1].melds[0], { type: 'chi', cards: [5, 6, 7], source: 'draw' });
+  assert.deepEqual(g.players[1].melds[0], { type: 'chi', cards: [5, 6, 7], leadCard: 7, source: 'draw' });
   assert.deepEqual(g.players[0].hand, [7, 7, 2]);
 });
 test('真正自己摸到第三张仍可暗起，电脑暗起不泄露摸牌面', () => {
