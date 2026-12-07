@@ -329,7 +329,6 @@
       const card = this.deck.pop();
       this.lastDraw = { player: this.active, card };
       this.last = null;
-      this.log(p.name + '摸了一张牌' + (this.active === 0 ? '（' + label(card) + '）' : '') + '。');
       const from = this.active, order = [from, (from + 1) % 3, (from + 2) % 3], queue = [];
       for (const who of order) {
         const other = this.players[who];
@@ -342,7 +341,11 @@
         const upgrade = quadUpgrade(this.players[who], card, 'draw');
         if (upgrade) queue.push({ who, type: 'kaiduo', meld: upgrade.index });
       }
-      this.drawn = { player: from, card, public: queue.some(o => o.who !== from), passedHu: [] };
+      const concealed = counts(p.hand)[card] >= 2 || p.melds.some(m => m.type === 'sao' && m.cards[0] === card);
+      const publicDraw = !concealed || queue.some(o => o.who !== from);
+      this.lastDraw.public = publicDraw;
+      this.log(p.name + (publicDraw ? '摸出' + label(card) + '（明牌）。' : ('摸了一张牌' + (from === 0 ? '（' + label(card) + '）' : '') + '。')));
+      this.drawn = { player: from, card, public: publicDraw, passedHu: [] };
       if (queue.length) {
         this.pending = { from, card, source: 'draw', origin: 'draw', queue, index: 0, revisions: this.players.map(p => p.revision) };
         this.phase = 'claim';

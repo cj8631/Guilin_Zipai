@@ -676,3 +676,44 @@ test('两个小8加小6小7：别人摸小8仍可先按678加一对8胡', () => 
   g.respond('hu');
   assert.equal(g.result.winner, 1);
 });
+test('自己手有两个小8，别人摸出小8必须是明牌，不能暗起到任何人的两个里', () => {
+  const g = scenario();
+  g.players[0].hand = [7, 7, 2];
+  g.players[1].hand = [5, 6, 9];
+  g.active = 1; g.phase = 'draw'; g.deck = [7];
+  g.draw();
+  assert.equal(g.phase, 'drawChoice');
+  assert.equal(g.drawn.player, 1);
+  assert.equal(g.drawn.public, true);
+  assert.equal(g.lastDraw.public, true);
+  assert.equal(g.players[0].melds.length, 0);
+  assert.equal(g.players[1].melds.length, 0);
+  assert.ok(g.logs[0].includes('小8（明牌）'));
+  assert.equal(g.keepDraw(), true);
+  assert.deepEqual(g.players[1].melds[0], { type: 'chi', cards: [5, 6, 7], source: 'draw' });
+  assert.deepEqual(g.players[0].hand, [7, 7, 2]);
+});
+test('真正自己摸到第三张仍可暗起，电脑暗起不泄露摸牌面', () => {
+  for (const who of [0, 1]) {
+    const g = scenario();
+    g.players[who].hand = [7, 7, ...Array.from({ length: 20 }, (_, c) => c).filter(c => c !== 7).slice(0, 18)];
+    g.active = who; g.phase = 'draw'; g.deck = [7];
+    g.draw();
+    assert.equal(g.drawn, null);
+    assert.equal(g.lastDraw.public, false);
+    assert.deepEqual(g.players[who].melds[0], meld([7, 7, 7], 'sao'));
+    if (who === 1) assert.equal(g.logs.some(line => line.includes('小8')), false);
+  }
+});
+test('自己的暗起三张自摸第四张仍为暗扫，明碰三张自摸第四张则明开舵', () => {
+  for (const type of ['sao', 'peng']) {
+    const g = scenario();
+    g.players[1].hand = Array.from({ length: 20 }, (_, c) => c).filter(c => c !== 7).slice(0, 17);
+    g.players[1].melds = [meld([7, 7, 7], type)];
+    g.active = 1; g.phase = 'draw'; g.deck = [7];
+    g.draw();
+    assert.equal(g.players[1].melds[0].type, type === 'sao' ? 'saochuan' : 'kaiduo');
+    assert.equal(g.lastDraw.public, type === 'peng');
+    assert.equal(g.logs.some(line => line.includes('小8（明牌）')), type === 'peng');
+  }
+});

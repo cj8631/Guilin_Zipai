@@ -173,6 +173,10 @@ async function main() {
           return 'animation';
         }
         if (!document.getElementById('result').hidden) return 'over';
+        for (const area of document.querySelectorAll('.player-current[data-event="draw"]')) {
+          if (area.querySelector('.hidden-tile')) throw new Error('待处理的普通摸牌必须明示，不能当作暗起藏牌');
+          window.zipaiPublicDrawSeen = true;
+        }
         if (document.querySelector('.center .tile')) throw new Error('出牌不应回到桌子中央');
         const current = document.querySelector('.player-current[data-event="discard"]');
         if (current && !current.closest(current.dataset.currentPlayer === '0' ? '.self' : '#player-' + current.dataset.currentPlayer)) throw new Error('当前牌必须位于出牌者自家');
@@ -240,6 +244,7 @@ async function main() {
       await delay(12);
     }
     assert.equal(ended, true, '应能经界面操作完成整局');
+    assert.equal(await evaluate('window.zipaiPublicDrawSeen'), true, '应验证普通摸牌亮牌');
     await delay(360);
     const fireworks = await evaluate(`(() => { const c=document.getElementById('fireworks'); const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let pixels=0; for(let i=3;i<data.length;i+=4) if(data[i]) pixels++; return { running:c.dataset.running, winner:c.dataset.winner, pixels, passThrough:getComputedStyle(c).pointerEvents, banner:document.getElementById('win-celebration').textContent, button:!!document.querySelector('#actions button') }; })()`);
     assert.equal(fireworks.running, 'true', '胡牌应播放烟花');
@@ -310,7 +315,7 @@ async function main() {
     }
     assert.deepEqual(external, [], '本地页面不应发起网络请求');
     assert.deepEqual(errors, [], '浏览器运行不应抛出异常');
-    console.log(JSON.stringify({ passed: true, testSeed, initial, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, localCelebration, celebrationScrollAndResize:true, rejectedDraws: rejected, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, rotatedDealer: true, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
+    console.log(JSON.stringify({ passed: true, testSeed, initial, ordinaryDrawFaceUp:true, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, localCelebration, celebrationScrollAndResize:true, rejectedDraws: rejected, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, rotatedDealer: true, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
     await send('Browser.close').catch(() => {});
   } finally {
     clearTimeout(timeout);
