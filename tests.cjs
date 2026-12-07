@@ -330,6 +330,79 @@ function drawWithTenChiAndPeng(from = 2) {
   g.active = from; g.phase = 'draw'; g.deck = [19];
   return g;
 }
+const twoFireHand = () => [0, 1, 1, 2, 2, 3, 5, 6, 9, 10, 11, 11, 15, 15, 16, 18];
+function twoFireClaim(from = 2) {
+  const g = scenario();
+  g.players[0].hand = twoFireHand();
+  g.players[0].melds = [meld([19, 19, 19, 19], 'kaiduo')];
+  g.players[from].hand = [1, 8]; g.active = from; g.discard(1);
+  return g;
+}
+test('上家小2可直接选吃234并下火123和2710，不必先过碰，完整方案一次下牌', () => {
+  const g = twoFireClaim();
+  assert.equal(g.offer().who, 0);
+  assert.equal(g.offer().type, 'peng');
+  const options = g.claimChiOptions();
+  const option = options.findIndex(p => JSON.stringify(p.groups) === '[[1,2,3],[0,1,2],[1,6,9]]');
+  assert.ok(option >= 0, '必须包含截图指定的一吃两下火方案');
+  const before = JSON.stringify(g);
+  assert.equal(g.respond('chi', -1), false);
+  assert.equal(g.respond('chi', options.length), false);
+  assert.equal(JSON.stringify(g), before, '非法选项不能暗中过碰或改变手牌');
+  assert.equal(g.respond('chi', option), true);
+  assert.equal(g.active, 0);
+  assert.equal(g.phase, 'discard');
+  assert.deepEqual(g.players[0].hand, [5, 10, 11, 11, 15, 15, 16, 18]);
+  assert.deepEqual(g.players[0].melds.slice(1).map(m => ({cards:m.cards, lead:m.leadCard, fire:!!m.fire})), [
+    {cards:[1,2,3], lead:1, fire:false}, {cards:[0,1,2], lead:1, fire:true}, {cards:[1,6,9], lead:1, fire:true}
+  ]);
+  assert.equal(physicalSize(g.players[0]), waitingSize(g.players[0]) + 1, '下牌后仍须出一张，张数守恒');
+  assert.equal(g.players[2].discardHistory[0].action, 'chi');
+  assert.equal(g.players[2].discardHistory[0].claimed, true);
+  assert.equal(g.hasPassedPeng(0, 1), false, '选择吃后已实际变手，不能残留过碰标记');
+});
+test('同家碰吃可选时仍可碰；下火配不齐不提供吃，下家出牌也不能吃', () => {
+  const peng = twoFireClaim();
+  assert.ok(peng.claimChiOptions().length);
+  peng.respond('peng');
+  assert.equal(peng.players[0].melds.at(-1).type, 'peng');
+  for (const invalid of ['fire', 'source']) {
+    const g = scenario();
+    g.players[0].hand = invalid === 'fire' ? [1, 1, 2, 3, 8] : twoFireHand();
+    const from = invalid === 'source' ? 1 : 2;
+    g.players[from].hand = [1, 8]; g.active = from; g.discard(1);
+    assert.equal(g.offer().type, 'peng');
+    assert.deepEqual(g.claimChiOptions(), []);
+    assert.equal(g.respond('chi'), false);
+  }
+});
+test('选择吃不能绕过别家的碰或任何合法胡牌；自摸小2仍只能先暗起', () => {
+  const priority = scenario();
+  priority.players[0].hand = [0, 2, 8];
+  priority.players[1].hand = [1, 1, 8];
+  priority.players[2].hand = [1, 9]; priority.active=2; priority.discard(1);
+  assert.equal(priority.offer().who, 1);
+  assert.equal(priority.offer().type, 'peng');
+  assert.deepEqual(priority.claimChiOptions(), []);
+  assert.equal(priority.respond('chi'), false);
+  const hu = scenario();
+  hu.players[0].hand = twoFireHand();
+  hu.players[1].hand = [0, 2]; hu.players[1].melds = sixGroups();
+  hu.players[2].hand = [1, 8]; hu.active=2; hu.discard(1);
+  assert.equal(hu.offer().type, 'hu');
+  assert.deepEqual(hu.claimChiOptions(), []);
+  assert.equal(hu.respond('chi'), false);
+  const self = scenario();
+  self.players[0].hand = twoFireHand();
+  self.players[0].melds = [meld([19,19,19,19], 'kaiduo')];
+  self.phase='draw'; self.deck=[1]; self.draw();
+  assert.equal(self.players[0].melds.at(-1).type, 'sao');
+  assert.deepEqual(self.players[0].melds.at(-1).cards, [1,1,1]);
+  assert.deepEqual(self.claimChiOptions(), []);
+  assert.deepEqual(self.drawChiOptions(), []);
+  assert.equal(self.keepDraw(), false);
+  assert.equal(self.lastDraw.public, false);
+});
 test('刚摸大拾时别家碰优先于自摸吃，三家轮换均适用且不能抢先吃或打出', () => {
   for (const from of [0, 1, 2]) {
     const g = drawWithTenChiAndPeng(from), who = (from + 1) % 3;

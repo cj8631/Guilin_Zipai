@@ -220,6 +220,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
         <li><strong>摸牌明暗：</strong>不能暗起、暗扫的普通摸牌必须亮牌，不作为暗牌藏在摸牌者牌区。真正自己摸到第三张可暗起，暗起三张自摸第四张可暗扫，下成暗组后对另外两家隐藏；明碰升级则为明开舵。例：你手里已有两个以上小8，别人摸到小8时不可能再凑出暗起，因此他摸出的该张必亮；他普通吃牌也须明示下牌。</li>
         <li><strong>理牌与拖动：</strong>“大小排序”按大小与数值排列，“组合理牌”自动归拢顺子、对子等。可直接拖动单张到其他牌前调整顺序，或拖进某个组合；拖到下方虚线区会新建组合。拖动组名可移动整组，拖到虚线区则移到最后。组名获得焦点后也可按左右箭头换位。拖动后自动进入“手动理牌”，吃碰或出牌后保留剩余分组；自动理牌按钮会重新整理。所有理牌只调整显示，不算实际下牌，不解除过牌限制。</li>
         <li><strong>吃与下火：</strong>可吃自己的摸牌或上家打出的牌，支持同大小连续三张、二七十、同数绞牌。吃后手中若还有与来牌完全相同的牌，必须将其另配两张组成合法吃牌一起下火；若还有同牌则继续下火。全部组合一起明示下牌并锁定，之后出一张散牌。配不齐下火、或下完无牌可出时不能吃；若直接成胡则走胡牌入口。主吃本身已用掉原同牌时，不重复下火。</li>
+        <li><strong>本家碰吃选择：</strong>上家出牌时，若本家既能碰，也有完整吃牌与下火方案，按钮会一起显示，可直接选碰或吃，无需先过碰。例如手里两张小2，其他搭牌齐全时，可吃“小2、小3、小4”，同时下火“小2、小1、小3”及“小2、小7、小10”。选择“过碰”后仍可继续选吃。别家的碰仍优先于本家的吃；若是自摸小2，则必须先暗起三张小2（有过碰标记时为过扫），不能拆去吃牌。</li>
         <li><strong>明示顺序：</strong>吃进的那张牌必须排在组合最前面，其他两张按数值排列。例：用大壹、大贰吃大叁，显示“大叁、大壹、大贰”；用大贰、大叁吃大壹，显示“大壹、大贰、大叁”。自摸吃牌、接牌吃牌、按钮方案和记录均同步此顺序，下火组合也把同牌放在前面。顺序只用于显示，不改变胡数。</li>
         <li><strong>过牌限制：</strong>确实能吃却选择不吃，才记过吃；手牌未实际变化前，同牌不能吃、碰、胡。下家出牌时本来不能吃，或下火配不齐、吃牌机会被别人优先接走，都不记过吃。自己或别人此前打出而未接的牌，手牌未变时仍不能胡，但不因此禁止吃、碰；例如下家出过的牌，再遇到时可以吃，不能胡。实际出手牌、吃碰下牌、暗起或四张升级后解除旧限制；理牌、等待、摸牌后直接打出均不解除。</li>
         <li><strong>过扫：</strong>能碰却选择不碰，手牌未变时不能再碰；自己再摸到同牌，必须先在本家过扫下牌，亮一张、暗下两张，组合标为“过扫”。亮一张是下牌后的展示，不是公开来牌响应，其他家不能胡这张牌。本家能看三张牌，另外两家只见一张明牌和两张暗牌，结束后公开。过扫按暗起计胡（小字3胡、大字6胡）；第四张处理也沿用暗起：自摸为暗扫，接别人摸牌或手牌打出为明开舵。过碰后手牌实际变化则清除标记，恢复普通暗起。</li>
@@ -236,7 +237,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       </ul>
       <p>全程无需联网、账号或安装。设置中的起胡数从下一局生效。电脑每次行动采用随机延迟，默认正常速度为 1.2～2.8 秒，可随时切换快慢，立即生效。</p>
     </details>
-    <footer>桂林字牌 · 离线基础版 v0.14　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
+    <footer>桂林字牌 · 离线基础版 v0.15　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
   </main>
   <div id="card-motion-layer" aria-hidden="true"></div>
   <div id="celebration-assets" hidden><canvas id="fireworks" aria-hidden="true" hidden></canvas><div id="win-celebration" aria-hidden="true" hidden></div></div>
@@ -759,6 +760,16 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       this.log('所有人均已封手，本局流局。');
     }
     offer() { return this.phase === 'claim' ? this.pending.queue[this.pending.index] : null; }
+    claimChiOptions() {
+      const offer = this.offer();
+      if (offer?.type === 'chi') return offer.options;
+      // 同一家可在碰和完整吃/下火之间直接选择，不得越过别家的优先响应。
+      if (offer?.type === 'peng') {
+        const next = this.pending.queue[this.pending.index + 1];
+        if (next?.type === 'chi' && next.who === offer.who) return next.options;
+      }
+      return [];
+    }
     mustHu() { return this.offer()?.type === 'hu' || !!this.selfWin(); }
     takeDiscard(from, who, action) {
       const p = this.players[from];
@@ -775,9 +786,14 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       } else this.takeDiscard(pending.from, who, action);
     }
     respond(action, option = 0) {
-      const offer = this.offer();
+      let offer = this.offer();
       if (!offer) return false;
       const pending = this.pending;
+      if (action === 'chi' && offer.type === 'peng') {
+        const options = this.claimChiOptions();
+        if (!options[option]) return false;
+        offer = { who: offer.who, type: 'chi', options };
+      }
       if (action === 'pass') {
         if (offer.type === 'kaiduo' || this.mustHu()) return false;
         this.passOpportunity(offer.who, pending.card, offer.type);
@@ -1366,14 +1382,17 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       hint.textContent = '本局已结束，电脑的手牌已公开，可在下方查看。';
     } else if (offer && offer.who === 0) {
       const source = NAMES[game.pending.from] + (game.pending.origin === 'draw' ? '刚摸出' : (game.pending.source === 'draw' ? '摸牌直接打出' : '从手牌打出')) + label(game.pending.card);
-      if (offer.type === 'chi') {
-        offer.options.forEach((plan, i) => {
+      const chiOptions = game.claimChiOptions();
+      if (offer.type === 'peng') {
+        addButton(area, '碰 ' + label(game.pending.card), () => act(() => game.respond('peng')));
+      }
+      if (chiOptions.length) {
+        chiOptions.forEach((plan, i) => {
           const b = addButton(area, '吃 ' + chiText(plan, game.pending.card), () => act(() => game.respond('chi', i)));
           b.dataset.fireCount = plan.groups.length - 1;
         });
-        hint.textContent = source + '。选择完整方案，吃牌与需要下火的组合会一起明示下牌；也可过。';
+        hint.textContent = source + (offer.type === 'peng' ? '。你可以碰，也可直接选择完整吃牌与下火方案；选“过碰”后仍可吃。' : '。选择完整方案，吃牌与需要下火的组合会一起明示下牌；也可过。');
       } else if (offer.type === 'peng') {
-        addButton(area, '碰 ' + label(game.pending.card), () => act(() => game.respond('peng')));
         hint.textContent = source + '，你可以碰；碰牌优先于吃牌（包括摸牌者自摸吃）。';
       } else if (offer.type === 'kaiduo') {
         addButton(area, '明开舵 ' + label(game.pending.card), () => act(() => game.respond('kaiduo')));
@@ -1383,7 +1402,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
         hint.textContent = source + '，你可以胡牌。';
       }
       if (game.mustHu()) hint.textContent = source + '，合法能胡必须胡，请点击胡牌。';
-      else if (offer.type !== 'kaiduo') addButton(area, '过', () => act(() => game.respond('pass')), 'secondary');
+      else if (offer.type !== 'kaiduo') addButton(area, offer.type === 'peng' && chiOptions.length ? '过碰' : '过', () => act(() => game.respond('pass')), 'secondary');
     } else if (game.active === 0 && game.phase === 'draw') {
       addButton(area, game.deck.length ? '摸一张' : '结算流局', () => act(() => game.draw()));
       hint.textContent = game.deck.length ? '轮到你了。先摸牌，再选择吃并下牌、胡牌或直接打出摸牌。' : '无人胡牌，底牌已摸完。';

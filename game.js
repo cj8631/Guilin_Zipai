@@ -515,6 +515,16 @@
       this.log('所有人均已封手，本局流局。');
     }
     offer() { return this.phase === 'claim' ? this.pending.queue[this.pending.index] : null; }
+    claimChiOptions() {
+      const offer = this.offer();
+      if (offer?.type === 'chi') return offer.options;
+      // 同一家可在碰和完整吃/下火之间直接选择，不得越过别家的优先响应。
+      if (offer?.type === 'peng') {
+        const next = this.pending.queue[this.pending.index + 1];
+        if (next?.type === 'chi' && next.who === offer.who) return next.options;
+      }
+      return [];
+    }
     mustHu() { return this.offer()?.type === 'hu' || !!this.selfWin(); }
     takeDiscard(from, who, action) {
       const p = this.players[from];
@@ -531,9 +541,14 @@
       } else this.takeDiscard(pending.from, who, action);
     }
     respond(action, option = 0) {
-      const offer = this.offer();
+      let offer = this.offer();
       if (!offer) return false;
       const pending = this.pending;
+      if (action === 'chi' && offer.type === 'peng') {
+        const options = this.claimChiOptions();
+        if (!options[option]) return false;
+        offer = { who: offer.who, type: 'chi', options };
+      }
       if (action === 'pass') {
         if (offer.type === 'kaiduo' || this.mustHu()) return false;
         this.passOpportunity(offer.who, pending.card, offer.type);

@@ -373,14 +373,17 @@
       hint.textContent = '本局已结束，电脑的手牌已公开，可在下方查看。';
     } else if (offer && offer.who === 0) {
       const source = NAMES[game.pending.from] + (game.pending.origin === 'draw' ? '刚摸出' : (game.pending.source === 'draw' ? '摸牌直接打出' : '从手牌打出')) + label(game.pending.card);
-      if (offer.type === 'chi') {
-        offer.options.forEach((plan, i) => {
+      const chiOptions = game.claimChiOptions();
+      if (offer.type === 'peng') {
+        addButton(area, '碰 ' + label(game.pending.card), () => act(() => game.respond('peng')));
+      }
+      if (chiOptions.length) {
+        chiOptions.forEach((plan, i) => {
           const b = addButton(area, '吃 ' + chiText(plan, game.pending.card), () => act(() => game.respond('chi', i)));
           b.dataset.fireCount = plan.groups.length - 1;
         });
-        hint.textContent = source + '。选择完整方案，吃牌与需要下火的组合会一起明示下牌；也可过。';
+        hint.textContent = source + (offer.type === 'peng' ? '。你可以碰，也可直接选择完整吃牌与下火方案；选“过碰”后仍可吃。' : '。选择完整方案，吃牌与需要下火的组合会一起明示下牌；也可过。');
       } else if (offer.type === 'peng') {
-        addButton(area, '碰 ' + label(game.pending.card), () => act(() => game.respond('peng')));
         hint.textContent = source + '，你可以碰；碰牌优先于吃牌（包括摸牌者自摸吃）。';
       } else if (offer.type === 'kaiduo') {
         addButton(area, '明开舵 ' + label(game.pending.card), () => act(() => game.respond('kaiduo')));
@@ -390,7 +393,7 @@
         hint.textContent = source + '，你可以胡牌。';
       }
       if (game.mustHu()) hint.textContent = source + '，合法能胡必须胡，请点击胡牌。';
-      else if (offer.type !== 'kaiduo') addButton(area, '过', () => act(() => game.respond('pass')), 'secondary');
+      else if (offer.type !== 'kaiduo') addButton(area, offer.type === 'peng' && chiOptions.length ? '过碰' : '过', () => act(() => game.respond('pass')), 'secondary');
     } else if (game.active === 0 && game.phase === 'draw') {
       addButton(area, game.deck.length ? '摸一张' : '结算流局', () => act(() => game.draw()));
       hint.textContent = game.deck.length ? '轮到你了。先摸牌，再选择吃并下牌、胡牌或直接打出摸牌。' : '无人胡牌，底牌已摸完。';

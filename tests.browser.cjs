@@ -388,11 +388,25 @@ async function main() {
         sweepChecks.push(visibility && noInterception && privateLog);
       }
       const selfSweepBeforeOthersHu=sweepChecks.length===6 && sweepChecks.every(Boolean);
+      reset();
+      const smallTwoHand=[0,1,1,2,2,3,5,6,9,10,11,11,15,15,16,18];
+      g.players[0].hand=smallTwoHand.slice(); g.players[0].melds=[{type:'kaiduo', cards:[19,19,19,19]}];
+      g.players[2].hand=[1,8]; g.active=2; g.discard(1); refresh();
+      const exactPlan=g.claimChiOptions().findIndex(p=>JSON.stringify(p.groups)==='[[1,2,3],[0,1,2],[1,6,9]]');
+      const chiButtons=Array.from(document.querySelectorAll('#actions button')).filter(b=>b.textContent.startsWith('吃 '));
+      const pengAndChiTogether=g.offer()?.type==='peng' && Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent==='碰 小2') && exactPlan>=0 && chiButtons[exactPlan]?.dataset.fireCount==='2';
+      chiButtons[exactPlan]?.click();
+      const groupsAfterChi=Array.from(document.querySelectorAll('#self-melds [data-meld="chi"]')).map(m=>Array.from(m.querySelectorAll('.tile')).map(c=>Number(c.dataset.value)));
+      const smallTwoWithTwoFires=pengAndChiTogether && JSON.stringify(groupsAfterChi)==='[[1,2,3],[1,0,2],[1,6,9]]' && g.players[0].hand.length===8 && document.querySelectorAll('#self-melds [data-fire="true"]').length===2 && !g.hasPassedPeng(0,1);
+      reset();
+      g.players[0].hand=smallTwoHand.slice(); g.players[0].melds=[{type:'kaiduo',cards:[19,19,19,19]}];
+      g.phase='draw'; g.deck=[1]; g.draw(); refresh();
+      const selfSmallTwoMustSao=document.querySelectorAll('#self-melds [data-meld="sao"] .tile[data-value="1"]').length===3 && !Array.from(document.querySelectorAll('#actions button')).some(b=>/^吃/.test(b.textContent)) && !g.keepDraw();
       reset(); refresh();
       if (!pengBeforeDrawChi || !pengTakesFreshDraw || !selfChiAfterPengPass) throw new Error('刚摸大拾必须先处理别家碰，再允许摸牌者自摸吃');
-      return {canEatCannotHu, sortPreserves, realChiPass, opponentGuosao, selfGuosao, continuousFire, forceDiscardHu, forceSelfHu, forceInitialHu, selfSweepBeforeOthersHu};
+      return {canEatCannotHu, sortPreserves, realChiPass, opponentGuosao, selfGuosao, continuousFire, forceDiscardHu, forceSelfHu, forceInitialHu, selfSweepBeforeOthersHu, smallTwoWithTwoFires, selfSmallTwoMustSao};
     })()`);
-    assert.deepEqual(passRuleScenarios, {canEatCannotHu:true, sortPreserves:true, realChiPass:true, opponentGuosao:true, selfGuosao:true, continuousFire:true, forceDiscardHu:true, forceSelfHu:true, forceInitialHu:true, selfSweepBeforeOthersHu:true});
+    assert.deepEqual(passRuleScenarios, {canEatCannotHu:true, sortPreserves:true, realChiPass:true, opponentGuosao:true, selfGuosao:true, continuousFire:true, forceDiscardHu:true, forceSelfHu:true, forceInitialHu:true, selfSweepBeforeOthersHu:true, smallTwoWithTwoFires:true, selfSmallTwoMustSao:true});
     console.log('过牌与过扫界面场景通过', passRuleScenarios);
     assert.deepEqual(external, [], '本地页面不应发起网络请求');
     assert.deepEqual(errors, [], '浏览器运行不应抛出异常');
