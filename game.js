@@ -265,7 +265,7 @@
     constructor(options = {}) {
       this.minimum = [0, 10, 15].includes(Number(options.minimum)) ? Number(options.minimum) : 10;
       this.dealer = options.dealer ?? 0;
-      this.players = NAMES.map(name => ({ name, hand: [], melds: [], discards: [], discardHistory: [], closed: false, revision: 0, passed: {}, passedChi: {}, passedPeng: {} }));
+      this.players = NAMES.map(name => ({ name, hand: [], melds: [], discards: [], discardHistory: [], closed: false, revision: 0, passedChi: {}, passedPeng: {} }));
       this.deck = [];
       for (let c = 0; c < 20; c++) for (let j = 0; j < 4; j++) this.deck.push(c);
       const random = options.random || Math.random;
@@ -300,31 +300,23 @@
     changed(who) {
       const p = this.players[who];
       p.revision++;
-      p.passed = {};
-      p.passedChi = {};
       p.passedPeng = {};
     }
     isBlocked(who, card, action = 'chi') {
       const p = this.players[who];
-      return p.passedChi[card] === p.revision || (action === 'hu' && p.passed[card] === p.revision) || (action === 'peng' && this.hasPassedPeng(who, card));
+      if (action === 'hu') return false; // 胡牌依当前牌型与强制规则判断，不因此前出过牌一律禁止。
+      if (action === 'chi') return Object.hasOwn(p.passedChi, card) || p.discardHistory.some(entry => entry.card === card);
+      return p.passedChi[card] === p.revision || (action === 'peng' && this.hasPassedPeng(who, card));
     }
     hasPassedPeng(who, card) { const p = this.players[who]; return p.passedPeng[card] === p.revision; }
     blockedCards(who, action = 'chi') { return Array.from({ length: 20 }, (_, c) => c).filter(c => this.isBlocked(who, c, action)); }
     passOpportunity(who, card, action) {
       const p = this.players[who];
-      p[action === 'chi' ? 'passedChi' : action === 'peng' ? 'passedPeng' : 'passed'][card] = p.revision;
-    }
-    recordPassed(exempt = -1) {
-      // 此前出过的牌仍限制胡；吃、碰只由实际放弃的合法机会记录。
-      const pending = this.pending;
-      if (!pending) return;
-      this.players.forEach((p, who) => {
-        if (who !== exempt && !p.closed && p.revision === pending.revisions[who]) p.passed[pending.card] = p.revision;
-      });
+      if (action === 'chi' || action === 'peng') p[action === 'chi' ? 'passedChi' : 'passedPeng'][card] = p.revision;
     }
     selfWin() {
       if (this.phase === 'drawChoice') {
-        if (this.isBlocked(this.active, this.drawn.card, 'hu') || forcedSelfDraw(this.players[this.active], this.drawn.card)) return null;
+        if (forcedSelfDraw(this.players[this.active], this.drawn.card)) return null;
         const p = this.players[this.active];
         return winningHand([...p.hand, this.drawn.card], p.melds, this.minimum);
       }
@@ -360,7 +352,7 @@
       }
       for (const who of order) {
         const other = this.players[who];
-        if (other.closed || this.isBlocked(who, card, 'hu')) continue;
+        if (other.closed) continue;
         const win = winningOnCard(other, card, this.minimum, 'draw', who === from);
         if (win) queue.push({ who, type: 'hu', win });
       }
@@ -374,7 +366,7 @@
         if (!this.players[who].closed && !this.isBlocked(who, card, 'peng') && this.players[who].hand.length > 2 && counts(this.players[who].hand)[card] === 2) queue.push({ who, type: 'peng' });
       }
       if (queue.length) {
-        this.pending = { from, card, source: 'draw', origin: 'draw', queue, index: 0, revisions: this.players.map(p => p.revision) };
+        this.pending = { from, card, source: 'draw', origin: 'draw', queue, index: 0 };
         this.phase = 'claim';
         this.nextClaim();
       } else this.resolveDraw();
@@ -463,7 +455,7 @@
       const queue = [];
       for (const who of order) {
         const other = this.players[who];
-        if (other.closed || this.isBlocked(who, card, 'hu')) continue;
+        if (other.closed) continue;
         const win = winningOnCard(other, card, this.minimum, source);
         if (win) queue.push({ who, type: 'hu', win });
       }
@@ -478,7 +470,7 @@
       const who = order[0];
       const options = !this.players[who].closed && !this.isBlocked(who, card) ? chiPlans(this.players[who].hand, card) : [];
       if (options.length) queue.push({ who, type: 'chi', options });
-      this.pending = { from, card, source, origin: 'discard', queue, index: 0, revisions: this.players.map(p => p.revision) };
+      this.pending = { from, card, source, origin: 'discard', queue, index: 0 };
       this.phase = 'claim';
       this.nextClaim();
       return true;
@@ -492,7 +484,6 @@
           return;
         }
         const from = p.from;
-        this.recordPassed();
         this.pending = null;
         this.nextDraw(from);
         return;
@@ -559,7 +550,6 @@
       if (action !== offer.type) return false;
       const player = this.players[offer.who];
       if (action === 'hu') {
-        if (pending.origin !== 'draw') this.recordPassed(offer.who);
         this.takePending(offer.who, 'hu');
         if (offer.win.upgrade !== undefined) {
           const m = player.melds[offer.win.upgrade];
@@ -578,7 +568,6 @@
         return true;
       }
       if (action === 'kaiduo') {
-        if (pending.origin !== 'draw') this.recordPassed(offer.who);
         if (offer.meld >= 0) {
           const m = player.melds[offer.meld];
           m.type = 'kaiduo';
@@ -599,7 +588,6 @@
       }
       const plan = action === 'peng' ? { groups: [[pending.card, pending.card, pending.card]] } : offer.options[option];
       if (!plan) return false;
-      if (pending.origin !== 'draw') this.recordPassed(offer.who);
       if (action === 'peng') {
         remove(player.hand, pending.card);
         remove(player.hand, pending.card);

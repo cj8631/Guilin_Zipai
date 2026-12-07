@@ -411,10 +411,9 @@
       });
       addButton(area, '不要，直接打出', () => act(() => game.rejectDraw()), 'secondary');
       const blockedChi = game.isBlocked(0, game.drawn.card, 'chi');
-      const blockedHu = game.isBlocked(0, game.drawn.card, 'hu');
-      if (blockedChi) hint.textContent = '此前能吃这张牌时选择了不吃，手牌尚未变化，暂不能吃、碰、胡，只能直接打出。';
-      else if (options.length) hint.textContent = '选定完整吃牌与下火方案，一起明示下牌，再出一张手牌；不要则直接打出摸牌。' + (blockedHu ? '这张牌此前已出过，手牌尚未变化：可以吃，不能胡。' : '');
-      else hint.textContent = blockedHu ? '这张牌此前已出过，手牌尚未变化，不能胡；当前也无合法吃牌方案，须直接打出。' : '没有能完成吃牌及下火的合法方案，也不能胡，须直接打出摸牌。';
+      if (blockedChi) hint.textContent = '这张牌此前能吃未吃，或自己已经打出，本局不能再吃，手牌变化也不解除。当前不能胡，须直接打出。';
+      else if (options.length) hint.textContent = '选定完整吃牌与下火方案，一起明示下牌，再出一张手牌；不要则直接打出摸牌。';
+      else hint.textContent = '没有能完成吃牌及下火的合法方案，也不能胡，须直接打出摸牌。';
     } else if (game.active === 0 && game.phase === 'discard') {
       const forcedWin = game.selfWin();
       if (forcedWin) {
@@ -486,14 +485,13 @@
     $('self-melds').replaceChildren(...p.melds.map((m, index) => meldView(m, false, index)));
     $('self-current').replaceChildren(currentView(0));
     $('self-discards').replaceChildren(discardView(p, 0));
-    const blocked = game.blockedCards(0), huBlocked = game.blockedCards(0, 'hu').filter(c => !blocked.includes(c));
+    const blocked = game.blockedCards(0);
     const pengPassed = Array.from({ length: 20 }, (_, c) => c).filter(c => game.hasPassedPeng(0, c));
     const restrictions = [];
-    if (blocked.length) restrictions.push('过吃，暂不能吃、碰、胡：' + blocked.map(label).join('、'));
-    if (huBlocked.length) restrictions.push('暂不能胡（不因此禁止吃）：' + huBlocked.map(label).join('、'));
-    if (pengPassed.length) restrictions.push('过碰，不能再碰；自摸同牌须过扫，亮一张、暗下两张：' + pengPassed.map(label).join('、'));
+    if (blocked.length) restrictions.push('本局不能吃（能吃未吃或自己已打出）：' + blocked.map(label).join('、') + '；手牌变化也不解除，不因此禁止合法胡牌');
+    if (pengPassed.length) restrictions.push('过碰，暂不能再碰；自摸同牌须过扫，亮一张、暗下两张：' + pengPassed.map(label).join('、') + '；过碰标记在手牌实际变化后解除');
     $('passed-cards').hidden = !restrictions.length;
-    $('passed-cards').textContent = restrictions.length ? restrictions.join('。') + '。手牌实际变化后解除；理牌不解除。' : '';
+    $('passed-cards').textContent = restrictions.length ? restrictions.join('。') + '。' : '';
     const hand = $('hand');
     hand.replaceChildren();
     let markedDraw = false;
