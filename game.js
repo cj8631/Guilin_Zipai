@@ -346,6 +346,18 @@
       this.lastDraw = { player: this.active, card };
       this.last = null;
       const from = this.active, order = [from, (from + 1) % 3, (from + 2) % 3], queue = [];
+      const guosao = counts(p.hand)[card] === 2 && this.hasPassedPeng(from, card);
+      const selfSao = counts(p.hand)[card] >= 2 || p.melds.some(m => m.type === 'sao' && m.cards[0] === card);
+      const concealed = selfSao && !guosao;
+      const publicDraw = !concealed;
+      this.lastDraw.public = publicDraw;
+      this.log(p.name + (publicDraw ? '摸出' + label(card) + '（明牌）。' : ('摸了一张牌' + (from === 0 ? '（' + label(card) + '）' : '') + '。')));
+      this.drawn = { player: from, card, public: publicDraw };
+      // 暗起、暗扫、过扫都先在本家下牌；过扫虽亮一张，也不能被别家胡。
+      if (selfSao) {
+        this.resolveDraw();
+        return true;
+      }
       for (const who of order) {
         const other = this.players[who];
         if (other.closed || this.isBlocked(who, card, 'hu')) continue;
@@ -361,11 +373,6 @@
       for (const who of order.slice(1)) {
         if (!this.players[who].closed && !this.isBlocked(who, card, 'peng') && this.players[who].hand.length > 2 && counts(this.players[who].hand)[card] === 2) queue.push({ who, type: 'peng' });
       }
-      const concealed = counts(p.hand)[card] >= 2 || p.melds.some(m => m.type === 'sao' && m.cards[0] === card);
-      const publicDraw = !concealed || this.hasPassedPeng(from, card) || queue.some(o => o.who !== from);
-      this.lastDraw.public = publicDraw;
-      this.log(p.name + (publicDraw ? '摸出' + label(card) + '（明牌）。' : ('摸了一张牌' + (from === 0 ? '（' + label(card) + '）' : '') + '。')));
-      this.drawn = { player: from, card, public: publicDraw };
       if (queue.length) {
         this.pending = { from, card, source: 'draw', origin: 'draw', queue, index: 0, revisions: this.players.map(p => p.revision) };
         this.phase = 'claim';

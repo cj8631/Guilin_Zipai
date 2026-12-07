@@ -369,11 +369,30 @@ async function main() {
       const noChiBeforePengPass = !Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌'));
       g.respond('pass'); refresh();
       const selfChiAfterPengPass = noChiBeforePengPass && Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌'));
+      const sweepChecks = [];
+      for (const from of [0,1]) for (const kind of ['sao','saochuan','guosao']) {
+        reset();
+        const who=(from+1)%3, own=g.players[from], other=g.players[who];
+        other.hand=[16,17]; other.melds=groups().map(m=>m.cards.includes(18)?{type:'chi', cards:[0,1,2]}:m);
+        if (!Zipai.winningOnCard(other,18,10,'draw')) throw new Error('截胡复现场景须先确认别家牌型能胡');
+        own.hand=Array.from({length:20},(_,c)=>c).filter(c=>c!==18).slice(0,kind==='saochuan'?17:18);
+        if (kind==='saochuan') own.melds=[{type:'sao',cards:[18,18,18]}];
+        else own.hand.push(18,18);
+        if (kind==='guosao') g.passOpportunity(from,18,'peng');
+        g.active=from; g.phase='draw'; g.deck=[18]; g.draw(); refresh();
+        const root=from===0?document.getElementById('self-melds'):document.getElementById('player-'+from);
+        const m=root.querySelector('[data-meld="'+(kind==='saochuan'?'saochuan':'sao')+'"]');
+        const visibility=!!m && m.querySelectorAll('.tile').length===(kind==='saochuan'?4:3) && m.querySelectorAll('.hidden-tile').length===(from===0?0:(kind==='guosao'?2:(kind==='saochuan'?4:3)));
+        const noInterception=!g.result && !g.pending && !g.drawn && !g.last && g.active===from && g.lastDraw.public===(kind==='guosao') && other.hand.join()==='16,17';
+        const privateLog=from===0 || kind==='guosao' || !g.logs.some(line=>line.includes('大玖'));
+        sweepChecks.push(visibility && noInterception && privateLog);
+      }
+      const selfSweepBeforeOthersHu=sweepChecks.length===6 && sweepChecks.every(Boolean);
       reset(); refresh();
       if (!pengBeforeDrawChi || !pengTakesFreshDraw || !selfChiAfterPengPass) throw new Error('刚摸大拾必须先处理别家碰，再允许摸牌者自摸吃');
-      return {canEatCannotHu, sortPreserves, realChiPass, opponentGuosao, selfGuosao, continuousFire, forceDiscardHu, forceSelfHu, forceInitialHu};
+      return {canEatCannotHu, sortPreserves, realChiPass, opponentGuosao, selfGuosao, continuousFire, forceDiscardHu, forceSelfHu, forceInitialHu, selfSweepBeforeOthersHu};
     })()`);
-    assert.deepEqual(passRuleScenarios, {canEatCannotHu:true, sortPreserves:true, realChiPass:true, opponentGuosao:true, selfGuosao:true, continuousFire:true, forceDiscardHu:true, forceSelfHu:true, forceInitialHu:true});
+    assert.deepEqual(passRuleScenarios, {canEatCannotHu:true, sortPreserves:true, realChiPass:true, opponentGuosao:true, selfGuosao:true, continuousFire:true, forceDiscardHu:true, forceSelfHu:true, forceInitialHu:true, selfSweepBeforeOthersHu:true});
     console.log('过牌与过扫界面场景通过', passRuleScenarios);
     assert.deepEqual(external, [], '本地页面不应发起网络请求');
     assert.deepEqual(errors, [], '浏览器运行不应抛出异常');

@@ -425,7 +425,7 @@
       hint.textContent = '点击手牌选择，再点“打出”；也可以双击一张牌直接打出。';
     } else {
       area.append(node('span', 'waiting', '电脑正在行动…'));
-      hint.textContent = '请等待。响应顺序：胡 → 开舵 → 碰 → 下家吃。';
+      hint.textContent = '请等待。本家暗起、暗扫、过扫先下牌；其余公开来牌按胡 → 开舵 → 碰 → 吃响应。';
     }
   }
   function renderResult() {

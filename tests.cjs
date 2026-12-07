@@ -929,6 +929,73 @@ test('真正自己摸到第三张仍可暗起，电脑暗起不泄露摸牌面',
     if (who === 1) assert.equal(g.logs.some(line => line.includes('小8')), false);
   }
 });
+test('自摸大玖或小8暗起、暗扫、过扫优先，其他家即使牌型能胡也不能截胡', () => {
+  for (const card of [7, 18]) {
+    for (const from of [0, 1, 2]) {
+      for (const offset of [1, 2]) {
+        for (const kind of ['sao', 'saochuan', 'handQuad', 'guosao']) {
+          const g = scenario(), who = (from + offset) % 3;
+          const own = g.players[from], other = g.players[who];
+          g.minimum = 0;
+          own.hand = kind === 'saochuan' ? [0] : kind === 'handQuad' ? [card, card, card, 0] : [card, card, 0];
+          if (kind === 'saochuan') own.melds = [meld([card, card, card], 'sao')];
+          if (kind === 'guosao') g.passOpportunity(from, card, 'peng');
+          other.hand = [card - 2, card - 1];
+          other.melds = sixGroups().map(m => m.cards.includes(card) ? meld([0, 1, 2]) : m);
+          assert.ok(winningOnCard(other, card, 0, 'draw'), '确认别人原本可以用来牌凑顺子胡');
+          const before = JSON.stringify(other);
+          g.active = from; g.phase = 'draw'; g.deck = [card];
+          g.draw();
+          assert.equal(g.offer(), null);
+          assert.equal(g.pending, null);
+          assert.equal(g.result, null);
+          assert.equal(g.drawn, null);
+          assert.equal(g.last, null, '扫的来牌不能成为被别人接走的牌');
+          assert.equal(JSON.stringify(other), before, '其他家的手牌及过牌记录均不能改变');
+          const m = own.melds[0];
+          assert.equal(m.type, ['saochuan', 'handQuad'].includes(kind) ? 'saochuan' : 'sao');
+          assert.equal(m.cards.length, ['saochuan', 'handQuad'].includes(kind) ? 4 : 3);
+          assert.equal(!!m.guosao, kind === 'guosao');
+          assert.equal(g.lastDraw.public, kind === 'guosao', '只有过扫亮一张，其余扫不亮');
+          if (from !== 0 && kind !== 'guosao') assert.equal(g.logs.some(line => line.includes(card === 18 ? '大玖' : '小8')), false);
+          assert.equal(g.respond('hu'), false, '不能绕过先扫规则调用响应胡牌');
+        }
+      }
+    }
+  }
+});
+test('先暗起下牌后本家合法成胡仍须胡，其他家不能抢走暗摸牌', () => {
+  const g = scenario();
+  g.players[0].hand = [18, 18];
+  g.players[0].melds = sixGroups().map(m => m.cards.includes(18) ? meld([0, 1, 2]) : m);
+  g.players[1].hand = [16, 17];
+  g.players[1].melds = sixGroups().map(m => m.cards.includes(18) ? meld([0, 1, 2]) : m);
+  g.phase = 'draw'; g.deck = [18];
+  g.draw();
+  assert.equal(g.active, 0);
+  assert.equal(g.players[0].melds.at(-1).type, 'sao');
+  assert.equal(g.mustHu(), true);
+  assert.equal(g.discard(18), false);
+  assert.equal(g.hu(), true);
+  assert.equal(g.result.winner, 0);
+  assert.equal(g.result.how, '自摸');
+});
+test('自摸明碰第四张仍亮牌，别人合法胡牌优先于本家明开舵', () => {
+  const g = scenario();
+  g.minimum = 0;
+  g.players[0].hand = [0];
+  g.players[0].melds = [meld([18, 18, 18], 'peng')];
+  g.players[1].hand = [16, 17];
+  g.players[1].melds = sixGroups().map(m => m.cards.includes(18) ? meld([0, 1, 2]) : m);
+  g.phase = 'draw'; g.deck = [18];
+  g.draw();
+  assert.equal(g.drawn.public, true);
+  assert.equal(g.offer().who, 1);
+  assert.equal(g.offer().type, 'hu');
+  g.respond('hu');
+  assert.equal(g.result.winner, 1);
+  assert.equal(g.players[0].melds[0].type, 'peng');
+});
 test('自己的暗起三张自摸第四张仍为暗扫，明碰三张自摸第四张则明开舵', () => {
   for (const type of ['sao', 'peng']) {
     const g = scenario();
