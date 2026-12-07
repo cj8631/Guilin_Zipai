@@ -221,21 +221,22 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
         <li><strong>理牌与拖动：</strong>“大小排序”按大小与数值排列，“组合理牌”自动归拢顺子、对子等。可直接拖动单张到其他牌前调整顺序，或拖进某个组合；拖到下方虚线区会新建组合。拖动组名可移动整组，拖到虚线区则移到最后。组名获得焦点后也可按左右箭头换位。拖动后自动进入“手动理牌”，吃碰或出牌后保留剩余分组；自动理牌按钮会重新整理。所有理牌只调整显示，不算实际下牌，不解除过牌限制。</li>
         <li><strong>吃与下火：</strong>可吃自己的摸牌或上家打出的牌，支持同大小连续三张、二七十、同数绞牌。吃后手中若还有与来牌完全相同的牌，必须将其另配两张组成合法吃牌一起下火；若还有同牌则继续下火。全部组合一起明示下牌并锁定，之后出一张散牌。配不齐下火、或下完无牌可出时不能吃；若直接成胡则走胡牌入口。主吃本身已用掉原同牌时，不重复下火。</li>
         <li><strong>明示顺序：</strong>吃进的那张牌必须排在组合最前面，其他两张按数值排列。例：用大壹、大贰吃大叁，显示“大叁、大壹、大贰”；用大贰、大叁吃大壹，显示“大壹、大贰、大叁”。自摸吃牌、接牌吃牌、按钮方案和记录均同步此顺序，下火组合也把同牌放在前面。顺序只用于显示，不改变胡数。</li>
-        <li><strong>过牌限制：</strong>自己或别人打出某张牌，自己当次没有吃、碰、胡，就记住这张牌；自己的手牌未实际变化前，后续同牌不能吃、碰、胡，自摸吃与自摸胡也受限。实际出手牌、吃碰下牌、暗起或四张升级后解除旧限制；新打出的牌会重新记住。理牌、等待、摸牌后直接打出，都不解除限制。暗起和四张成组仍按强制规则处理。限制牌仅在自己的手牌区提示。</li>
+        <li><strong>过牌限制：</strong>确实能吃却选择不吃，才记过吃；手牌未实际变化前，同牌不能吃、碰、胡。下家出牌时本来不能吃，或下火配不齐、吃牌机会被别人优先接走，都不记过吃。自己或别人此前打出而未接的牌，手牌未变时仍不能胡，但不因此禁止吃、碰；例如下家出过的牌，再遇到时可以吃，不能胡。实际出手牌、吃碰下牌、暗起或四张升级后解除旧限制；理牌、等待、摸牌后直接打出均不解除。</li>
+        <li><strong>过扫：</strong>能碰却选择不碰，手牌未变时不能再碰；自己再摸到同牌，必须亮一张、暗下两张，组合标为“过扫”。本家能看三张牌，另外两家只见一张明牌和两张暗牌，结束后公开。过扫按暗起计胡（小字3胡、大字6胡）；第四张处理也沿用暗起：自摸为暗扫，接别人摸牌或手牌打出为明开舵。过碰后手牌实际变化则清除标记，恢复普通暗起。</li>
         <li><strong>碰与暗起：</strong>手上两张相同牌可碰他人打出的第三张；起手或自摸凑三张自动暗起（扫），三张必须移到下牌区。自己能看见牌面，另外两家只看到三张暗牌，结束后公开。扫穿同样隐藏牌面。下牌后不能拆开。最后两张散牌不再吃碰；最后三张仍须暗起，若七组全下完却不足起胡数，本版标为封手，该家本局不再摸吃碰，由其他人继续。</li>
         <li><strong>四张同牌：</strong>起手四张一起暗扫（扫穿）。暗起的三张：自己摸第四张为暗扫；别人摸出或从手牌打出的第四张为明开舵。明碰的三张：只可接自己或别人摸出的第四张明开舵，不能接手牌打出的第四张开舵。第一副四张正常出牌；第二副及以后成组时，不出牌也不摸牌，直接轮到下家摸。起手第二副起各补一张。</li>
         <li><strong>破扫胡：</strong>已有三个小8（明碰、暗起或手上）且等小6、小7时，别人摸小8，可先按678普通分组胡，不必先开舵，这叫“破扫胡”。结果、提示和牌局记录会标明名称。自己摸小8必须先处理四张，不能把第四张拿去凑678胡。手上两个小8加小6、小7时，自摸小8先暗起，不能拆成678与一对8来胡。强制下牌后只按新的完整牌型判断，不能拆动已经下的组合。</li>
         <li><strong>各家已出牌：</strong>每家牌区下方单独列出该家本局打出的所有牌，按出牌顺序排列。被吃、碰、开舵或胡取走的牌仍保留记录，以虚线和淡色标记；移到牌上可查看由谁取走。这是出牌记录，虚线牌不计入桌面剩余弃牌。</li>
         <li><strong>出牌位置与动画：</strong>当前出牌与待处理摸牌显示在对应玩家自家，桌面中间只显示回合状态。吃、碰、开舵或接炮时，来牌从出牌者飞入接牌者牌区；自摸吃牌也会移入本家组合区。移动时暂不能重复操作。</li>
         <li><strong>胡牌烟花：</strong>任意一家胡牌后，字牌就位后，仅在胡牌者自己的牌区内播放短暂烟花，并在该区显示胡牌者与胡数；不会铺满全局。特效随牌区滚动、缩放，不挡住操作，点“下一局”立即清理；流局不放烟花。顶部“动画效果”可开启、关闭或跟随系统；跟随系统时尊重“减少动态效果”，只在胡牌者牌区显示简洁提示。</li>
-        <li><strong>胡：</strong>共七组；没有四张组时全部为三张组，有四张组时须含一对将。第一副四张与将抵消张数，第二副起每副多一张。达到起胡数即可胡。别人出牌的响应顺序是胡 → 开舵 → 碰 → 下家吃；两家同时可胡时，沿出牌方向靠近出牌者优先。</li>
+        <li><strong>胡：</strong>共七组；没有四张组时全部为三张组，有四张组时须含一对将。第一副四张与将抵消张数，第二副起每副多一张。达到起胡数且符合过牌及强制下牌规则时，所有合法胡牌必须胡，包括接炮、接别人刚摸出的牌、自摸、起手和强制下牌后成胡；只显示“胡”，不能过、改吃或继续出牌。别人出牌的响应顺序是胡 → 开舵 → 碰 → 下家吃；两家同时可胡时，沿出牌方向靠近出牌者优先。自摸同牌仍先暗起/四张成组，别人摸牌的破扫胡仍先判胡。</li>
         <li><strong>胡数：</strong>小碰 1、大碰 3；小暗起/暗刻 3、大暗起/暗刻 6；小暗扫 9、大暗扫 12；小明开舵 6、大明开舵 9；小一二三/二七十 3，对应大字 6；其他顺子、绞牌和将 0。胡牌取合法分组的最高胡数，不能通过非法四张升级抬高胡数。</li>
         <li><strong>简化项：</strong>刚摸牌已实现全桌胡与明开舵的优先响应，其余吃碰仍按本版流程；尚未实现醒牌、特殊胡法与完整结算。接炮牌在剩余手牌分组中的部分明暗来源尚未细分；暗扫与明开舵按上述规则区分。</li>
         <li><strong>电脑：</strong>使用保留对子与相邻牌的基础策略，不查看你的手牌。流局没有输赢积分，暂只显示本局胡数。</li>
       </ul>
       <p>全程无需联网、账号或安装。设置中的起胡数从下一局生效。电脑每次行动采用随机延迟，默认正常速度为 1.2～2.8 秒，可随时切换快慢，立即生效。</p>
     </details>
-    <footer>桂林字牌 · 离线基础版 v0.11　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
+    <footer>桂林字牌 · 离线基础版 v0.12　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
   </main>
   <div id="card-motion-layer" aria-hidden="true"></div>
   <div id="celebration-assets" hidden><canvas id="fireworks" aria-hidden="true" hidden></canvas><div id="win-celebration" aria-hidden="true" hidden></div></div>
@@ -508,7 +509,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     constructor(options = {}) {
       this.minimum = [0, 10, 15].includes(Number(options.minimum)) ? Number(options.minimum) : 10;
       this.dealer = options.dealer ?? 0;
-      this.players = NAMES.map(name => ({ name, hand: [], melds: [], discards: [], discardHistory: [], closed: false, revision: 0, passed: {} }));
+      this.players = NAMES.map(name => ({ name, hand: [], melds: [], discards: [], discardHistory: [], closed: false, revision: 0, passed: {}, passedChi: {}, passedPeng: {} }));
       this.deck = [];
       for (let c = 0; c < 20; c++) for (let j = 0; j < 4; j++) this.deck.push(c);
       const random = options.random || Math.random;
@@ -544,10 +545,21 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       const p = this.players[who];
       p.revision++;
       p.passed = {};
+      p.passedChi = {};
+      p.passedPeng = {};
     }
-    isBlocked(who, card) { return this.players[who].passed[card] === this.players[who].revision; }
-    blockedCards(who) { return Array.from({ length: 20 }, (_, c) => c).filter(c => this.isBlocked(who, c)); }
+    isBlocked(who, card, action = 'chi') {
+      const p = this.players[who];
+      return p.passedChi[card] === p.revision || (action === 'hu' && p.passed[card] === p.revision) || (action === 'peng' && this.hasPassedPeng(who, card));
+    }
+    hasPassedPeng(who, card) { const p = this.players[who]; return p.passedPeng[card] === p.revision; }
+    blockedCards(who, action = 'chi') { return Array.from({ length: 20 }, (_, c) => c).filter(c => this.isBlocked(who, c, action)); }
+    passOpportunity(who, card, action) {
+      const p = this.players[who];
+      p[action === 'chi' ? 'passedChi' : action === 'peng' ? 'passedPeng' : 'passed'][card] = p.revision;
+    }
     recordPassed(exempt = -1) {
+      // 此前出过的牌仍限制胡；吃、碰只由实际放弃的合法机会记录。
       const pending = this.pending;
       if (!pending) return;
       this.players.forEach((p, who) => {
@@ -556,7 +568,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     }
     selfWin() {
       if (this.phase === 'drawChoice') {
-        if (this.isBlocked(this.active, this.drawn.card) || this.drawn.passedHu?.includes(this.active) || forcedSelfDraw(this.players[this.active], this.drawn.card)) return null;
+        if (this.isBlocked(this.active, this.drawn.card, 'hu') || forcedSelfDraw(this.players[this.active], this.drawn.card)) return null;
         const p = this.players[this.active];
         return winningHand([...p.hand, this.drawn.card], p.melds, this.minimum);
       }
@@ -580,7 +592,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       const from = this.active, order = [from, (from + 1) % 3, (from + 2) % 3], queue = [];
       for (const who of order) {
         const other = this.players[who];
-        if (other.closed || this.isBlocked(who, card)) continue;
+        if (other.closed || this.isBlocked(who, card, 'hu')) continue;
         const win = winningOnCard(other, card, this.minimum, 'draw', who === from);
         if (win) queue.push({ who, type: 'hu', win });
       }
@@ -590,10 +602,10 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
         if (upgrade) queue.push({ who, type: 'kaiduo', meld: upgrade.index });
       }
       const concealed = counts(p.hand)[card] >= 2 || p.melds.some(m => m.type === 'sao' && m.cards[0] === card);
-      const publicDraw = !concealed || queue.some(o => o.who !== from);
+      const publicDraw = !concealed || this.hasPassedPeng(from, card) || queue.some(o => o.who !== from);
       this.lastDraw.public = publicDraw;
       this.log(p.name + (publicDraw ? '摸出' + label(card) + '（明牌）。' : ('摸了一张牌' + (from === 0 ? '（' + label(card) + '）' : '') + '。')));
-      this.drawn = { player: from, card, public: publicDraw, passedHu: [] };
+      this.drawn = { player: from, card, public: publicDraw };
       if (queue.length) {
         this.pending = { from, card, source: 'draw', origin: 'draw', queue, index: 0, revisions: this.players.map(p => p.revision) };
         this.phase = 'claim';
@@ -607,10 +619,12 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       const p = this.players[who];
       const forced = forcedSelfDraw(p, card);
       if (forced) {
+        const guosao = this.hasPassedPeng(who, card) && counts(p.hand)[card] === 2;
         this.drawn = null;
         const kind = acceptForced(p, card);
+        if (guosao) p.melds.find(m => m.type === 'sao' && m.cards[0] === card).guosao = true;
         this.changed(this.active);
-        if (kind) this.log(p.name + ({ sao: '暗起下牌', saochuan: '暗扫下牌', kaiduo: '明开舵下牌' }[kind]) + '。');
+        if (kind) this.log(p.name + (guosao ? '过扫：' + label(card) + '，亮一张、暗下两张' : { sao: '暗起下牌', saochuan: '暗扫下牌', kaiduo: '明开舵下牌' }[kind]) + '。');
         this.afterForced();
       } else {
         this.phase = 'drawChoice';
@@ -639,6 +653,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     }
     keepDraw(option = 0) {
       if (this.phase !== 'drawChoice' || !this.drawn) return false;
+      if (this.selfWin()) return false;
       const plan = this.drawChiOptions()[option];
       if (!plan) return false;
       const p = this.players[this.active];
@@ -653,12 +668,15 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     }
     rejectDraw() {
       if (this.phase !== 'drawChoice' || !this.drawn) return false;
+      if (this.selfWin()) return false;
       const card = this.drawn.card;
+      if (this.drawChiOptions().length) this.passOpportunity(this.active, card, 'chi');
       this.drawn = null;
       return this.publishDiscard(card, 'draw');
     }
     discard(card) {
       if (this.phase !== 'discard') return false;
+      if (this.selfWin()) return false;
       const p = this.players[this.active];
       if (!p.hand.includes(card)) return false;
       remove(p.hand, card);
@@ -678,7 +696,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       const queue = [];
       for (const who of order) {
         const other = this.players[who];
-        if (other.closed || this.isBlocked(who, card)) continue;
+        if (other.closed || this.isBlocked(who, card, 'hu')) continue;
         const win = winningOnCard(other, card, this.minimum, source);
         if (win) queue.push({ who, type: 'hu', win });
       }
@@ -688,7 +706,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
         if (upgrade) queue.push({ who, type: 'kaiduo', meld: upgrade.index });
       }
       for (const who of order) {
-        if (!this.players[who].closed && !this.isBlocked(who, card) && this.players[who].hand.length > 2 && counts(this.players[who].hand)[card] === 2) queue.push({ who, type: 'peng' });
+        if (!this.players[who].closed && !this.isBlocked(who, card, 'peng') && this.players[who].hand.length > 2 && counts(this.players[who].hand)[card] === 2) queue.push({ who, type: 'peng' });
       }
       const who = order[0];
       const options = !this.players[who].closed && !this.isBlocked(who, card) ? chiPlans(this.players[who].hand, card) : [];
@@ -730,6 +748,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       this.log('所有人均已封手，本局流局。');
     }
     offer() { return this.phase === 'claim' ? this.pending.queue[this.pending.index] : null; }
+    mustHu() { return this.offer()?.type === 'hu' || !!this.selfWin(); }
     takeDiscard(from, who, action) {
       const p = this.players[from];
       p.discards.pop();
@@ -749,8 +768,8 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       if (!offer) return false;
       const pending = this.pending;
       if (action === 'pass') {
-        if (offer.type === 'kaiduo') return false;
-        if (pending.origin === 'draw' && offer.type === 'hu') this.drawn.passedHu.push(offer.who);
+        if (offer.type === 'kaiduo' || this.mustHu()) return false;
+        this.passOpportunity(offer.who, pending.card, offer.type);
         pending.index++;
         this.nextClaim();
         return true;
@@ -997,8 +1016,10 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
   }
   function meldView(meld, hidden = false, index) {
     const el = node('div', 'meld');
-    const title = meld.fire ? '下火' : (meld.type === 'chi' && meld.source === 'draw' ? '自摸吃' : (kind[meld.type] || '组'));
+    const guosao = meld.type === 'sao' && meld.guosao;
+    const title = guosao ? '过扫' : (meld.fire ? '下火' : (meld.type === 'chi' && meld.source === 'draw' ? '自摸吃' : (kind[meld.type] || '组')));
     el.dataset.meld = meld.type;
+    if (guosao) el.dataset.guosao = 'true';
     if (index !== undefined) el.dataset.meldIndex = index;
     if (meld.source) el.dataset.source = meld.source;
     if (meld.fire) el.dataset.fire = 'true';
@@ -1006,7 +1027,8 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     el.append(node('span', 'meld-label', title + (hidden ? '' : ' ' + meldHu(meld) + '胡')));
     const displayed = meld.leadCard !== undefined ? leadFirst(meld.cards, meld.leadCard) : meld.cards;
     displayed.forEach((c, i) => {
-      const card = tile(c, false, hidden);
+      const card = tile(c, false, hidden && !(guosao && i === 0));
+      if (guosao && i === 0) card.title = label(c) + ' · 过扫亮牌';
       if (!hidden && i === 0 && meld.leadCard !== undefined) card.title = label(c) + (meld.fire ? ' · 下火同牌' : ' · 本组吃进的牌');
       el.append(card);
     });
@@ -1349,27 +1371,40 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
         addButton(area, '胡 · ' + offer.win.hu + '胡', () => act(() => game.respond('hu')), 'hu');
         hint.textContent = source + '，你可以胡牌。';
       }
-      if (offer.type !== 'kaiduo') addButton(area, '过', () => act(() => game.respond('pass')), 'secondary');
+      if (game.mustHu()) hint.textContent = source + '，合法能胡必须胡，请点击胡牌。';
+      else if (offer.type !== 'kaiduo') addButton(area, '过', () => act(() => game.respond('pass')), 'secondary');
     } else if (game.active === 0 && game.phase === 'draw') {
       addButton(area, game.deck.length ? '摸一张' : '结算流局', () => act(() => game.draw()));
       hint.textContent = game.deck.length ? '轮到你了。先摸牌，再选择吃并下牌、胡牌或直接打出摸牌。' : '无人胡牌，底牌已摸完。';
     } else if (game.active === 0 && game.phase === 'drawChoice') {
       const win = game.selfWin();
-      if (win) addButton(area, '胡 · ' + win.hu + '胡', () => act(() => game.hu()), 'hu');
+      if (win) {
+        addButton(area, '胡 · ' + win.hu + '胡', () => act(() => game.hu()), 'hu');
+        hint.textContent = '自摸合法能胡必须胡，请点击胡牌。';
+        return;
+      }
       const options = game.drawChiOptions();
       options.forEach((plan, index) => {
         const b = addButton(area, '吃并下牌 ' + chiText(plan, game.drawn.card), () => act(() => game.keepDraw(index)));
         b.dataset.fireCount = plan.groups.length - 1;
       });
       addButton(area, '不要，直接打出', () => act(() => game.rejectDraw()), 'secondary');
-      hint.textContent = game.isBlocked(0, game.drawn.card) ? '这张牌此前已打出，你的手牌尚未变化，暂不能吃、碰、胡，只能直接打出。' : (options.length ? '选定完整吃牌与下火方案，一起明示下牌，再出一张手牌；不要则直接打出摸牌。' : (win ? '可直接胡牌；放弃则打出这张摸牌。' : '没有能完成吃牌及下火的合法方案，也不能胡，须直接打出摸牌。'));
+      const blockedChi = game.isBlocked(0, game.drawn.card, 'chi');
+      const blockedHu = game.isBlocked(0, game.drawn.card, 'hu');
+      if (blockedChi) hint.textContent = '此前能吃这张牌时选择了不吃，手牌尚未变化，暂不能吃、碰、胡，只能直接打出。';
+      else if (options.length) hint.textContent = '选定完整吃牌与下火方案，一起明示下牌，再出一张手牌；不要则直接打出摸牌。' + (blockedHu ? '这张牌此前已出过，手牌尚未变化：可以吃，不能胡。' : '');
+      else hint.textContent = blockedHu ? '这张牌此前已出过，手牌尚未变化，不能胡；当前也无合法吃牌方案，须直接打出。' : '没有能完成吃牌及下火的合法方案，也不能胡，须直接打出摸牌。';
     } else if (game.active === 0 && game.phase === 'discard') {
+      const forcedWin = game.selfWin();
+      if (forcedWin) {
+        addButton(area, '胡 · ' + forcedWin.hu + '胡', () => act(() => game.hu()), 'hu');
+        hint.textContent = '当前牌型合法能胡必须胡，请点击胡牌。';
+        return;
+      }
       const card = selectedIndex === null ? undefined : game.players[0].hand[selectedIndex];
       const cardId = selectedId;
       addButton(area, card === undefined ? '选牌后打出' : '打出 ' + label(card), () => act(() => discardHuman(card, cardId)), '', card === undefined);
-      const win = game.selfWin();
-      if (win) addButton(area, '胡 · ' + win.hu + '胡', () => act(() => game.hu()), 'hu');
-      hint.textContent = win ? '已满足胡牌条件，点击“胡”结束本局，也可继续出牌。' : '点击手牌选择，再点“打出”；也可以双击一张牌直接打出。';
+      hint.textContent = '点击手牌选择，再点“打出”；也可以双击一张牌直接打出。';
     } else {
       area.append(node('span', 'waiting', '电脑正在行动…'));
       hint.textContent = '请等待。响应顺序：胡 → 开舵 → 碰 → 下家吃。';
@@ -1430,9 +1465,14 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     $('self-melds').replaceChildren(...p.melds.map((m, index) => meldView(m, false, index)));
     $('self-current').replaceChildren(currentView(0));
     $('self-discards').replaceChildren(discardView(p, 0));
-    const blocked = game.blockedCards(0);
-    $('passed-cards').hidden = !blocked.length;
-    $('passed-cards').textContent = blocked.length ? '暂不能吃、碰、胡：' + blocked.map(label).join('、') + '。手牌实际变化后解除；理牌不解除。' : '';
+    const blocked = game.blockedCards(0), huBlocked = game.blockedCards(0, 'hu').filter(c => !blocked.includes(c));
+    const pengPassed = Array.from({ length: 20 }, (_, c) => c).filter(c => game.hasPassedPeng(0, c));
+    const restrictions = [];
+    if (blocked.length) restrictions.push('过吃，暂不能吃、碰、胡：' + blocked.map(label).join('、'));
+    if (huBlocked.length) restrictions.push('暂不能胡（不因此禁止吃）：' + huBlocked.map(label).join('、'));
+    if (pengPassed.length) restrictions.push('过碰，不能再碰；自摸同牌须过扫，亮一张、暗下两张：' + pengPassed.map(label).join('、'));
+    $('passed-cards').hidden = !restrictions.length;
+    $('passed-cards').textContent = restrictions.length ? restrictions.join('。') + '。手牌实际变化后解除；理牌不解除。' : '';
     const hand = $('hand');
     hand.replaceChildren();
     let markedDraw = false;

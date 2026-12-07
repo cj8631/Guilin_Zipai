@@ -34,8 +34,10 @@
   }
   function meldView(meld, hidden = false, index) {
     const el = node('div', 'meld');
-    const title = meld.fire ? '下火' : (meld.type === 'chi' && meld.source === 'draw' ? '自摸吃' : (kind[meld.type] || '组'));
+    const guosao = meld.type === 'sao' && meld.guosao;
+    const title = guosao ? '过扫' : (meld.fire ? '下火' : (meld.type === 'chi' && meld.source === 'draw' ? '自摸吃' : (kind[meld.type] || '组')));
     el.dataset.meld = meld.type;
+    if (guosao) el.dataset.guosao = 'true';
     if (index !== undefined) el.dataset.meldIndex = index;
     if (meld.source) el.dataset.source = meld.source;
     if (meld.fire) el.dataset.fire = 'true';
@@ -43,7 +45,8 @@
     el.append(node('span', 'meld-label', title + (hidden ? '' : ' ' + meldHu(meld) + '胡')));
     const displayed = meld.leadCard !== undefined ? leadFirst(meld.cards, meld.leadCard) : meld.cards;
     displayed.forEach((c, i) => {
-      const card = tile(c, false, hidden);
+      const card = tile(c, false, hidden && !(guosao && i === 0));
+      if (guosao && i === 0) card.title = label(c) + ' · 过扫亮牌';
       if (!hidden && i === 0 && meld.leadCard !== undefined) card.title = label(c) + (meld.fire ? ' · 下火同牌' : ' · 本组吃进的牌');
       el.append(card);
     });
@@ -386,27 +389,40 @@
         addButton(area, '胡 · ' + offer.win.hu + '胡', () => act(() => game.respond('hu')), 'hu');
         hint.textContent = source + '，你可以胡牌。';
       }
-      if (offer.type !== 'kaiduo') addButton(area, '过', () => act(() => game.respond('pass')), 'secondary');
+      if (game.mustHu()) hint.textContent = source + '，合法能胡必须胡，请点击胡牌。';
+      else if (offer.type !== 'kaiduo') addButton(area, '过', () => act(() => game.respond('pass')), 'secondary');
     } else if (game.active === 0 && game.phase === 'draw') {
       addButton(area, game.deck.length ? '摸一张' : '结算流局', () => act(() => game.draw()));
       hint.textContent = game.deck.length ? '轮到你了。先摸牌，再选择吃并下牌、胡牌或直接打出摸牌。' : '无人胡牌，底牌已摸完。';
     } else if (game.active === 0 && game.phase === 'drawChoice') {
       const win = game.selfWin();
-      if (win) addButton(area, '胡 · ' + win.hu + '胡', () => act(() => game.hu()), 'hu');
+      if (win) {
+        addButton(area, '胡 · ' + win.hu + '胡', () => act(() => game.hu()), 'hu');
+        hint.textContent = '自摸合法能胡必须胡，请点击胡牌。';
+        return;
+      }
       const options = game.drawChiOptions();
       options.forEach((plan, index) => {
         const b = addButton(area, '吃并下牌 ' + chiText(plan, game.drawn.card), () => act(() => game.keepDraw(index)));
         b.dataset.fireCount = plan.groups.length - 1;
       });
       addButton(area, '不要，直接打出', () => act(() => game.rejectDraw()), 'secondary');
-      hint.textContent = game.isBlocked(0, game.drawn.card) ? '这张牌此前已打出，你的手牌尚未变化，暂不能吃、碰、胡，只能直接打出。' : (options.length ? '选定完整吃牌与下火方案，一起明示下牌，再出一张手牌；不要则直接打出摸牌。' : (win ? '可直接胡牌；放弃则打出这张摸牌。' : '没有能完成吃牌及下火的合法方案，也不能胡，须直接打出摸牌。'));
+      const blockedChi = game.isBlocked(0, game.drawn.card, 'chi');
+      const blockedHu = game.isBlocked(0, game.drawn.card, 'hu');
+      if (blockedChi) hint.textContent = '此前能吃这张牌时选择了不吃，手牌尚未变化，暂不能吃、碰、胡，只能直接打出。';
+      else if (options.length) hint.textContent = '选定完整吃牌与下火方案，一起明示下牌，再出一张手牌；不要则直接打出摸牌。' + (blockedHu ? '这张牌此前已出过，手牌尚未变化：可以吃，不能胡。' : '');
+      else hint.textContent = blockedHu ? '这张牌此前已出过，手牌尚未变化，不能胡；当前也无合法吃牌方案，须直接打出。' : '没有能完成吃牌及下火的合法方案，也不能胡，须直接打出摸牌。';
     } else if (game.active === 0 && game.phase === 'discard') {
+      const forcedWin = game.selfWin();
+      if (forcedWin) {
+        addButton(area, '胡 · ' + forcedWin.hu + '胡', () => act(() => game.hu()), 'hu');
+        hint.textContent = '当前牌型合法能胡必须胡，请点击胡牌。';
+        return;
+      }
       const card = selectedIndex === null ? undefined : game.players[0].hand[selectedIndex];
       const cardId = selectedId;
       addButton(area, card === undefined ? '选牌后打出' : '打出 ' + label(card), () => act(() => discardHuman(card, cardId)), '', card === undefined);
-      const win = game.selfWin();
-      if (win) addButton(area, '胡 · ' + win.hu + '胡', () => act(() => game.hu()), 'hu');
-      hint.textContent = win ? '已满足胡牌条件，点击“胡”结束本局，也可继续出牌。' : '点击手牌选择，再点“打出”；也可以双击一张牌直接打出。';
+      hint.textContent = '点击手牌选择，再点“打出”；也可以双击一张牌直接打出。';
     } else {
       area.append(node('span', 'waiting', '电脑正在行动…'));
       hint.textContent = '请等待。响应顺序：胡 → 开舵 → 碰 → 下家吃。';
@@ -467,9 +483,14 @@
     $('self-melds').replaceChildren(...p.melds.map((m, index) => meldView(m, false, index)));
     $('self-current').replaceChildren(currentView(0));
     $('self-discards').replaceChildren(discardView(p, 0));
-    const blocked = game.blockedCards(0);
-    $('passed-cards').hidden = !blocked.length;
-    $('passed-cards').textContent = blocked.length ? '暂不能吃、碰、胡：' + blocked.map(label).join('、') + '。手牌实际变化后解除；理牌不解除。' : '';
+    const blocked = game.blockedCards(0), huBlocked = game.blockedCards(0, 'hu').filter(c => !blocked.includes(c));
+    const pengPassed = Array.from({ length: 20 }, (_, c) => c).filter(c => game.hasPassedPeng(0, c));
+    const restrictions = [];
+    if (blocked.length) restrictions.push('过吃，暂不能吃、碰、胡：' + blocked.map(label).join('、'));
+    if (huBlocked.length) restrictions.push('暂不能胡（不因此禁止吃）：' + huBlocked.map(label).join('、'));
+    if (pengPassed.length) restrictions.push('过碰，不能再碰；自摸同牌须过扫，亮一张、暗下两张：' + pengPassed.map(label).join('、'));
+    $('passed-cards').hidden = !restrictions.length;
+    $('passed-cards').textContent = restrictions.length ? restrictions.join('。') + '。手牌实际变化后解除；理牌不解除。' : '';
     const hand = $('hand');
     hand.replaceChildren();
     let markedDraw = false;

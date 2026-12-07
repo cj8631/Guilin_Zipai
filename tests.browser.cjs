@@ -84,6 +84,8 @@ async function main() {
     await send('Network.enable');
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
     await send('Page.addScriptToEvaluateOnNewDocument', { source: 'let zipaiTestSeed=' + testSeed + '; Math.random=()=>{zipaiTestSeed=(Math.imul(zipaiTestSeed,1664525)+1013904223)>>>0;return zipaiTestSeed/4294967296;};' });
+    // 仅在测试页面捕获引擎实例，用真实引擎动作构造过牌与过扫场景。
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(window, 'Zipai', { configurable:true, set(api) { const Original = api.Game; api.Game = class extends Original { constructor(options) { super(options); window.zipaiTestGame = this; } }; Object.defineProperty(window, 'Zipai', { value:api, writable:true, configurable:true }); } });` });
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: pathToFileURL(path.join(__dirname, process.argv[3] || 'index.html')).href });
     for (let i = 0; i < 100; i++) {
@@ -190,7 +192,8 @@ async function main() {
           window.zipaiRestrictionChecked = true;
         }
         for (const meld of document.querySelectorAll('.opponent [data-meld="sao"]')) {
-          if (meld.querySelectorAll('.hidden-tile').length !== 3 || meld.querySelector('.suit')) throw new Error('电脑暗起必须下三张暗牌，不能亮出牌面');
+          const guosao = meld.dataset.guosao === 'true';
+          if (meld.querySelectorAll('.tile').length !== 3 || meld.querySelectorAll('.hidden-tile').length !== (guosao ? 2 : 3) || meld.querySelectorAll('.suit').length !== (guosao ? 1 : 0)) throw new Error('电脑暗起须全暗，过扫须亮一张、暗两张');
         }
         for (const meld of document.querySelectorAll('#self-melds [data-meld="sao"]')) {
           if (meld.querySelectorAll('.tile').length !== 3 || meld.querySelector('.hidden-tile')) throw new Error('自己的暗起应下三张可见牌');
@@ -291,7 +294,6 @@ async function main() {
     }
     assert.ok(rejected > 0 && kept > 0, '应覆盖直接打出与自摸吃牌明示下牌两种操作');
     const fireGroups = await evaluate("document.querySelectorAll('#self-melds [data-fire=\"true\"]').length");
-    assert.ok(fireGroups >= 2, '应覆盖连续下火并全部展示');
     assert.equal(await evaluate('window.zipaiRestrictionChecked'), true, '应验证过牌提示及理牌不解除限制');
     const claimedDiscards = await evaluate("document.querySelectorAll('.player-discards .tile.claimed').length");
     assert.ok(claimedDiscards > 0, '被吃碰取走的出牌也应留在各家历史中并标记');
@@ -316,6 +318,48 @@ async function main() {
       const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
       fs.writeFileSync(screenshot, Buffer.from(shot.data, 'base64'));
     }
+    const passRuleScenarios = await evaluate(`(() => {
+      const g = window.zipaiTestGame;
+      document.getElementById('motion').value = 'off';
+      document.getElementById('motion').dispatchEvent(new Event('change'));
+      function reset() {
+        g.players.forEach(p => { p.hand=[]; p.melds=[]; p.discards=[]; p.discardHistory=[]; p.closed=false; g.changed(g.players.indexOf(p)); });
+        g.pending=null; g.drawn=null; g.last=null; g.lastDraw=null; g.result=null; g.phase='discard'; g.active=0; g.logs=[];
+      }
+      const refresh = () => document.getElementById('sort-size').click();
+      reset();
+      g.players[0].hand=[0,2,8]; g.players[1].hand=[1,18]; g.active=1; g.discard(1);
+      g.phase='draw'; g.active=0; g.deck=[1]; g.draw(); refresh();
+      const canEatCannotHu = document.getElementById('hint').textContent.includes('可以吃，不能胡') && Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌')) && !Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('胡'));
+      document.getElementById('sort-groups').click();
+      const sortPreserves = document.getElementById('hint').textContent.includes('可以吃，不能胡');
+      g.rejectDraw(); g.phase='draw'; g.active=0; g.deck=[1]; g.draw(); refresh();
+      const realChiPass = document.getElementById('hint').textContent.includes('此前能吃') && !Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌'));
+      reset();
+      g.players[1].hand=[7,7,0,1,12]; g.players[2].hand=[7,19]; g.active=2; g.discard(7); g.respond('pass');
+      g.phase='draw'; g.active=1; g.deck=[7]; g.draw(); g.phase='discard'; g.active=0; refresh();
+      const meld = document.querySelector('#player-1 [data-guosao="true"]');
+      const opponentGuosao = !!meld && meld.textContent.includes('过扫') && meld.querySelectorAll('.hidden-tile').length===2 && meld.querySelectorAll('.tile[data-value="7"]').length===1 && !meld.querySelector('.hidden-tile[data-value]');
+      const ownMeld = g.players[1].melds.pop(); g.players[0].melds.push(ownMeld); refresh();
+      const own = document.querySelector('#self-melds [data-guosao="true"]');
+      const selfGuosao = !!own && own.querySelectorAll('.tile[data-value="7"]').length===3 && !own.querySelector('.hidden-tile');
+      reset();
+      g.players[0].hand=[1,1,0,2,2,3,6,9,8]; g.players[2].hand=[1,18]; g.active=2; g.discard(1); g.respond('pass');
+      const plan = g.offer().options.findIndex(p=>p.groups.length===3);
+      g.respond('chi', plan); refresh();
+      const continuousFire = document.querySelectorAll('#self-melds [data-fire="true"]').length===2;
+      const groups = () => [[3,4,5],[6,7,8],[10,11,12],[13,14,15],[16,17,18],[9,9,9]].map((cards,i)=>({cards, type:i===5?'sao':'chi'}));
+      const onlyHu = () => { const buttons=Array.from(document.querySelectorAll('#actions button')); return buttons.length===1 && buttons[0].textContent.startsWith('胡') && document.getElementById('hint').textContent.includes('必须胡'); };
+      reset(); g.players[0].hand=[1,2]; g.players[0].melds=groups(); g.players[1].hand=[0,18]; g.active=1; g.discard(0); refresh();
+      const forceDiscardHu = onlyHu() && !g.respond('pass');
+      reset(); g.players[0].hand=[1,2]; g.players[0].melds=groups(); g.phase='draw'; g.deck=[0]; g.draw(); refresh();
+      const forceSelfHu = onlyHu() && !g.respond('pass') && !g.rejectDraw();
+      reset(); g.players[0].hand=[0,1,2]; g.players[0].melds=groups(); refresh();
+      const forceInitialHu = onlyHu() && !g.discard(0);
+      return {canEatCannotHu, sortPreserves, realChiPass, opponentGuosao, selfGuosao, continuousFire, forceDiscardHu, forceSelfHu, forceInitialHu};
+    })()`);
+    assert.deepEqual(passRuleScenarios, {canEatCannotHu:true, sortPreserves:true, realChiPass:true, opponentGuosao:true, selfGuosao:true, continuousFire:true, forceDiscardHu:true, forceSelfHu:true, forceInitialHu:true});
+    console.log('过牌与过扫界面场景通过', passRuleScenarios);
     assert.deepEqual(external, [], '本地页面不应发起网络请求');
     assert.deepEqual(errors, [], '浏览器运行不应抛出异常');
     console.log(JSON.stringify({ passed: true, testSeed, initial, ordinaryDrawFaceUp:true, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, localCelebration, celebrationScrollAndResize:true, rejectedDraws: rejected, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, rotatedDealer: true, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
