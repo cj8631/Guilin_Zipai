@@ -97,7 +97,7 @@
       area.append(caption, tile(game.last.card));
     } else if (game.drawn?.player === who) {
       area.dataset.event = 'draw';
-      caption.append(node('strong', '', who === 0 ? '你摸到' : (game.drawn.public ? '刚摸出' : '已摸牌')), node('small', '', game.phase === 'claim' ? '先胡牌，再开舵' : '等待处理'));
+      caption.append(node('strong', '', who === 0 ? '你摸到' : (game.drawn.public ? '刚摸出' : '已摸牌')), node('small', '', game.phase === 'claim' ? '等待接牌回应' : '等待处理'));
       area.append(caption, tile(game.drawn.card, false, who !== 0 && !game.drawn.public));
     } else if (game.last?.claimed && game.last.from === who && game.last.claimedBy === who) {
       caption.append(node('strong', '', '自摸胡牌'), node('small', '', '胡牌已结算'));

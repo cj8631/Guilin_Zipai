@@ -386,6 +386,10 @@
       for (const who of order.slice(1)) {
         if (!this.players[who].closed && !this.isBlocked(who, card, 'peng') && this.players[who].hand.length > 2 && counts(this.players[who].hand)[card] === 2) queue.push({ who, type: 'peng' });
       }
+      // 上家刚摸出明牌时，本家已有碰的机会，也可改选完整吃牌与下火方案。
+      const who = order[1];
+      const options = queue.some(o => o.who === who && o.type === 'peng') && !this.isBlocked(who, card, 'chi') ? chiPlans(this.players[who].hand, card) : [];
+      if (options.length) queue.push({ who, type: 'chi', options });
       if (queue.length) {
         this.pending = { from, card, source: 'draw', origin: 'draw', queue, index: 0 };
         this.phase = 'claim';

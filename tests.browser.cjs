@@ -380,6 +380,26 @@ async function main() {
       const noChiBeforePengPass = !Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌'));
       g.respond('pass'); refresh();
       const selfChiAfterPengPass = noChiBeforePengPass && Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌'));
+      reset();
+      const freshFiveFixture=() => {
+        g.players[0].hand=[4,7,8,9,12,13,14,14,16,17,19];
+        g.players[0].melds=[{type:'chi',cards:[0,1,2]},{type:'chi',cards:[0,1,2],fire:true},{type:'peng',cards:[15,15,15]}];
+        g.players[2].hand=[13,15,7,8];g.players[2].discards=[8];g.players[2].discardHistory=[{card:8,source:'hand',claimed:false}];
+        g.active=2;g.phase='draw';g.deck=[14];
+      };
+      freshFiveFixture();g.draw();refresh();
+      const fiveChiButtons=Array.from(document.querySelectorAll('#actions button')).filter(b=>b.textContent.startsWith('吃 '));
+      const fivePlan=g.claimChiOptions().findIndex(p=>JSON.stringify(p.groups)==='[[12,13,14],[4,14,14]]');
+      const freshFiveChiChoice=g.offer()?.type==='peng' && !!Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent==='碰 大伍') && fiveChiButtons.length===2 && fivePlan>=0 && fiveChiButtons[fivePlan].dataset.fireCount==='1';
+      document.getElementById('motion').value='on';fiveChiButtons[fivePlan]?.click();
+      const freshFiveChiMotion=!!document.querySelector('.flying-card[data-action="chi"][data-from="2"][data-to="0"]') && !!document.querySelector('#self-melds [data-lead-card="14"] .incoming-tile[data-value="14"]');
+      document.getElementById('motion').value='off';document.getElementById('motion').dispatchEvent(new Event('change'));
+      const fiveGroups=Array.from(document.querySelectorAll('#self-melds [data-lead-card="14"]')).map(m=>Array.from(m.querySelectorAll('.tile')).map(t=>Number(t.dataset.value)));
+      const freshFiveChiWithFire=JSON.stringify(fiveGroups)==='[[14,12,13],[14,4,14]]' && g.active===0 && g.players[0].hand.length===6 && g.players[2].melds.length===0 && g.players[2].discardHistory.length===1 && !g.players[2].discardHistory[0].claimed && !g.drawn && g.last?.origin==='draw';
+      reset();freshFiveFixture();g.draw();g.respond('pass');refresh();
+      const freshFivePassPengCanChi=g.offer()?.type==='chi' && Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃 '));
+      g.respond('pass');refresh();
+      const freshFiveBothPass=g.phase==='drawChoice' && g.active===2 && g.isBlocked(0,14,'chi');
       const sweepChecks = [];
       for (const from of [0,1]) for (const kind of ['sao','saochuan','guosao']) {
         reset();
@@ -460,6 +480,7 @@ async function main() {
       reset();threeFixture(1);g.players[0].hand=[2,9];g.discard(2);g.respond('hu');refresh();
       const computerGroupsPlaced=g.result?.winner===1 && document.querySelectorAll('#player-1 .meld').length===7 && document.querySelectorAll('#player-1 [data-winning-group][data-meld="peng"] .tile[data-value="2"]').length===3 && !document.querySelector('#hand.winning-hand');
       reset(); refresh();
+      if(!freshFiveChiChoice || !freshFiveChiMotion || !freshFiveChiWithFire || !freshFivePassPengCanChi || !freshFiveBothPass) throw new Error('上家刚摸大伍时必须允许本家不碰改吃并完整下火，来牌须从摸牌区移入吃牌组合');
       if (!pengBeforeDrawChi || !pengTakesFreshDraw || !selfChiAfterPengPass) throw new Error('刚摸大拾必须先处理别家碰，再允许摸牌者自摸吃');
       return {canEatAfterDownstreamDiscard, sortPreserves, realChiPass, chiBanSurvivesChange, changedHandCanHuOwnDiscard, opponentGuosao, selfGuosao, continuousFire, forceDiscardHu, forceSelfHu, forceInitialHu, selfSweepBeforeOthersHu, smallTwoWithTwoFires, selfSmallTwoMustSao, externalTripletScoring, huBreakdownMatchesTotal, selfTripletStillSao, winningThreeTogether, winningGroupsStayPlaced, winningCardLandsInGroup, selfDrawGroupsPlaced, computerGroupsPlaced};
     })()`);
