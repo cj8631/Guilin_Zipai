@@ -381,7 +381,7 @@
         hint.textContent = source + '。选择完整方案，吃牌与需要下火的组合会一起明示下牌；也可过。';
       } else if (offer.type === 'peng') {
         addButton(area, '碰 ' + label(game.pending.card), () => act(() => game.respond('peng')));
-        hint.textContent = source + '，你可以碰。';
+        hint.textContent = source + '，你可以碰；碰牌优先于吃牌（包括摸牌者自摸吃）。';
       } else if (offer.type === 'kaiduo') {
         addButton(area, '明开舵 ' + label(game.pending.card), () => act(() => game.respond('kaiduo')));
         hint.textContent = source + '，与你已下的三张同牌合成四张，明开舵计分；胡牌已优先检查。';

@@ -248,7 +248,7 @@ test('他人打出第四张开舵不可过，四张计胡正确', () => {
   assert.equal(meldHu(meld([14, 14, 14, 14], 'saochuan')), 12);
 });
 test('不能把摸牌自由收作散牌；不能吃时只能胡或直接打出', () => {
-  const g = new Game({ random: rng(10) });
+  const g = scenario();
   g.active = 0; g.phase = 'draw';
   const original = [0, 2, 5, 8, 12];
   g.players[0].hand = original.slice(); g.players[0].melds = [];
@@ -274,7 +274,7 @@ test('不能把摸牌自由收作散牌；不能吃时只能胡或直接打出',
   assert.equal(g.discard(5), true);
 });
 test('自摸吃牌可选择绞牌或二七十，三张均移入明示组合且非法索引不改变状态', () => {
-  const g = new Game({ random: rng(12) });
+  const g = scenario();
   g.active = 0; g.phase = 'draw';
   g.players[0].hand = [0, 10, 6, 9, 17]; g.players[0].melds = [];
   g.deck = [0];
@@ -323,6 +323,92 @@ function scenario() {
   g.phase = 'discard'; g.active = 0; g.pending = null; g.drawn = null;
   return g;
 }
+function drawWithTenChiAndPeng(from = 2) {
+  const g = scenario(), who = (from + 1) % 3;
+  g.players[from].hand = [9, 19, 5]; // 自摸大拾可用小10、大拾吃成绞牌。
+  g.players[who].hand = [19, 19, 2, 3];
+  g.active = from; g.phase = 'draw'; g.deck = [19];
+  return g;
+}
+test('刚摸大拾时别家碰优先于自摸吃，三家轮换均适用且不能抢先吃或打出', () => {
+  for (const from of [0, 1, 2]) {
+    const g = drawWithTenChiAndPeng(from), who = (from + 1) % 3;
+    assert.ok(chiPlans(g.players[from].hand, 19).length);
+    g.draw();
+    assert.equal(g.phase, 'claim');
+    assert.equal(g.pending.origin, 'draw');
+    assert.equal(g.offer().who, who);
+    assert.equal(g.offer().type, 'peng');
+    assert.deepEqual(g.drawChiOptions(), []);
+    const before = JSON.stringify(g);
+    assert.equal(g.keepDraw(), false);
+    assert.equal(g.rejectDraw(), false);
+    assert.equal(g.respond('chi'), false);
+    assert.equal(JSON.stringify(g), before);
+    g.players[from].discards.push(8);
+    g.players[from].discardHistory.push({ card: 8, source: 'hand', claimed: false });
+    g.respond('peng');
+    assert.equal(g.drawn, null);
+    assert.equal(g.active, who);
+    assert.equal(g.phase, 'discard');
+    assert.deepEqual(g.players[who].melds[0], { type: 'peng', cards: [19, 19, 19] });
+    assert.deepEqual(g.players[from].hand, [9, 19, 5], '摸牌者不能先消耗手牌自摸吃');
+    assert.deepEqual(g.players[from].discards, [8], '直接接走摸牌，不能移除之前的弃牌');
+    assert.deepEqual(g.players[from].discardHistory, [{ card: 8, source: 'hand', claimed: false }]);
+    assert.equal(g.last.origin, 'draw');
+    assert.equal(g.last.claimedBy, who);
+    assert.equal(g.last.action, 'peng');
+    assert.equal(g.isBlocked(from, 19, 'chi'), false, '碰抢走的机会不能误记摸牌者过吃');
+    assert.equal(g.isBlocked(from, 19, 'hu'), false, '未打出的摸牌不能误记为弃牌');
+  }
+});
+test('别家放弃碰后才允许自摸吃；直接打出同张摸牌不能再次提示碰', () => {
+  for (const eat of [true, false]) {
+    const g = drawWithTenChiAndPeng();
+    if (!eat) g.players[2].hand = [17, 18, 5]; // 留出第四张供后续自摸，避免构造第五张大拾。
+    g.draw(); g.respond('pass');
+    assert.equal(g.phase, 'drawChoice');
+    assert.equal(g.active, 2);
+    assert.equal(g.hasPassedPeng(0, 19), true);
+    assert.ok(g.drawChiOptions().length);
+    if (eat) {
+      assert.equal(g.keepDraw(), true);
+      assert.deepEqual(g.players[2].melds[0].cards, [9, 19, 19]);
+    } else {
+      assert.equal(g.rejectDraw(), true);
+      assert.equal(g.offer(), null);
+      assert.equal(g.phase, 'draw');
+      assert.equal(g.hasPassedPeng(0, 19), true);
+      g.deck = [19]; g.draw();
+      assert.equal(g.players[0].melds[0].guosao, true, '刚摸牌时过碰也须在后续自摸时过扫');
+    }
+  }
+});
+test('刚摸牌的胡优先于碰，自摸同牌仍须先扫；过吃、过碰或封手不提供碰', () => {
+  const hu = drawWithTenChiAndPeng();
+  hu.minimum = 0;
+  hu.players[1].hand = [17, 18]; hu.players[1].melds = sixGroups();
+  hu.draw();
+  assert.equal(hu.offer().who, 1);
+  assert.equal(hu.offer().type, 'hu');
+  assert.equal(hu.pending.queue.some(o => o.type === 'peng'), true);
+  assert.equal(hu.respond('pass'), false);
+  hu.respond('hu');
+  assert.equal(hu.result.winner, 1);
+  for (const reason of ['chi', 'peng', 'closed']) {
+    const g = drawWithTenChiAndPeng();
+    if (reason === 'closed') g.players[0].closed = true;
+    else g.passOpportunity(0, 19, reason);
+    g.draw();
+    assert.equal(g.offer(), null);
+    assert.equal(g.phase, 'drawChoice');
+  }
+  const self = scenario();
+  self.players[0].hand = [19, 19, 5]; self.phase = 'draw'; self.deck = [19];
+  self.draw();
+  assert.equal(self.offer(), null);
+  assert.equal(self.players[0].melds[0].type, 'sao');
+});
 test('吃手中已有同牌必须完成下火，不能配齐或下完无牌可出时不可吃', () => {
   assert.ok(chiOptions([0, 1, 2, 8], 1).length);
   assert.deepEqual(chiPlans([0, 1, 2, 8], 1), []);
@@ -816,13 +902,17 @@ test('自己手有两个小8，别人摸出小8必须是明牌，不能暗起到
   g.players[1].hand = [5, 6, 9];
   g.active = 1; g.phase = 'draw'; g.deck = [7];
   g.draw();
-  assert.equal(g.phase, 'drawChoice');
+  assert.equal(g.phase, 'claim');
+  assert.equal(g.offer().type, 'peng');
+  assert.equal(g.offer().who, 0);
   assert.equal(g.drawn.player, 1);
   assert.equal(g.drawn.public, true);
   assert.equal(g.lastDraw.public, true);
   assert.equal(g.players[0].melds.length, 0);
   assert.equal(g.players[1].melds.length, 0);
   assert.ok(g.logs[0].includes('小8（明牌）'));
+  assert.equal(g.respond('pass'), true, '先处理别家的碰，过碰后摸牌者才能自摸吃');
+  assert.equal(g.phase, 'drawChoice');
   assert.equal(g.keepDraw(), true);
   assert.deepEqual(g.players[1].melds[0], { type: 'chi', cards: [5, 6, 7], leadCard: 7, source: 'draw' });
   assert.deepEqual(g.players[0].hand, [7, 7, 2]);

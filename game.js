@@ -357,6 +357,10 @@
         const upgrade = quadUpgrade(this.players[who], card, 'draw');
         if (upgrade) queue.push({ who, type: 'kaiduo', meld: upgrade.index });
       }
+      // 别家的碰牌优先于摸牌者自摸吃，不能等摸牌者先决定去留。
+      for (const who of order.slice(1)) {
+        if (!this.players[who].closed && !this.isBlocked(who, card, 'peng') && this.players[who].hand.length > 2 && counts(this.players[who].hand)[card] === 2) queue.push({ who, type: 'peng' });
+      }
       const concealed = counts(p.hand)[card] >= 2 || p.melds.some(m => m.type === 'sao' && m.cards[0] === card);
       const publicDraw = !concealed || this.hasPassedPeng(from, card) || queue.some(o => o.who !== from);
       this.lastDraw.public = publicDraw;
@@ -573,14 +577,14 @@
       }
       const plan = action === 'peng' ? { groups: [[pending.card, pending.card, pending.card]] } : offer.options[option];
       if (!plan) return false;
-      this.recordPassed(offer.who);
+      if (pending.origin !== 'draw') this.recordPassed(offer.who);
       if (action === 'peng') {
         remove(player.hand, pending.card);
         remove(player.hand, pending.card);
         player.melds.push({ type: 'peng', cards: plan.groups[0] });
       } else layChi(player, pending.card, plan, 'discard');
       this.changed(offer.who);
-      this.takeDiscard(pending.from, offer.who, action);
+      this.takePending(offer.who, action);
       this.last.claimed = true;
       this.log(player.name + (action === 'peng' ? '碰' : '吃') + '：' + leadFirst(plan.groups[0], pending.card).map(label).join('、') + '。');
       for (const group of plan.groups.slice(1)) this.log(player.name + '下火：' + leadFirst(group, pending.card).map(label).join('、') + '。');
