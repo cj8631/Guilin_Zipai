@@ -441,7 +441,7 @@
     if (r.winner !== null) {
       const groups = node('div', 'melds');
       game.players[r.winner].melds.forEach(m => groups.append(meldView(m)));
-      r.groups.forEach(cards => groups.append(meldView({ type: cards.length === 2 ? 'jiang' : (cards.every(c => c === cards[0]) ? 'sao' : 'chi'), cards })));
+      r.groupMelds.forEach(m => groups.append(meldView(m)));
       area.append(groups);
     }
     for (let i = 1; i < 3; i++) {

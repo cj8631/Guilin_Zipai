@@ -324,7 +324,7 @@ async function main() {
       document.getElementById('motion').dispatchEvent(new Event('change'));
       function reset() {
         g.players.forEach(p => { p.hand=[]; p.melds=[]; p.discards=[]; p.discardHistory=[]; p.passedChi={}; p.closed=false; g.changed(g.players.indexOf(p)); });
-        g.pending=null; g.drawn=null; g.last=null; g.lastDraw=null; g.result=null; g.phase='discard'; g.active=0; g.logs=[];
+        g.pending=null; g.drawn=null; g.last=null; g.lastDraw=null; g.result=null; g.phase='discard'; g.active=0; g.logs=[]; g.minimum=10;
       }
       const refresh = () => document.getElementById('sort-size').click();
       reset();
@@ -414,11 +414,24 @@ async function main() {
       g.respond('chi',g.claimChiOptions().findIndex(p=>p.groups[0].join()==='17,18,19'));
       g.discard(8); g.phase='discard'; g.active=2; g.discard(0); refresh();
       const changedHandCanHuOwnDiscard=onlyHu() && g.isBlocked(0,0,'chi') && !g.respond('pass') && !g.rejectDraw() && document.getElementById('passed-cards').textContent.includes('不因此禁止合法胡牌');
+      reset();
+      const nineHuHand=[0,1,2,3,4,5,7,8,9,14,15,16,19,19,12,2,12];
+      const nineHuFixture=() => {g.players[0].hand=nineHuHand.slice();g.players[0].melds=[{type:'peng',cards:[10,10,10]}];g.players[2].hand=[19,18];g.active=2;g.phase='discard';};
+      nineHuFixture();g.discard(19);refresh();
+      const externalTripletScoring=g.offer()?.type==='peng' && !Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('胡')) && Zipai.winningOnCard(g.players[0],19,0,'hand').hu===9;
+      reset();g.minimum=0;nineHuFixture();g.discard(19);refresh();
+      const nineHuButton=Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent==='胡 · 9胡');
+      nineHuButton?.click();
+      const totalLabels=Array.from(document.querySelectorAll('#result > .melds .meld-label')).map(el=>Number(el.textContent.match(/([0-9]+)胡/)?.[1]));
+      const incomingPeng=Array.from(document.querySelectorAll('#result > .melds [data-meld="peng"]')).find(m=>m.querySelectorAll('.tile[data-value="19"]').length===3);
+      const huBreakdownMatchesTotal=!!nineHuButton && g.result?.hu===9 && totalLabels.length===7 && totalLabels.reduce((n,x)=>n+x,0)===9 && !!incomingPeng && incomingPeng.querySelector('.meld-label').textContent.includes('3胡');
+      reset();g.players[0].hand=nineHuHand.slice();g.players[0].melds=[{type:'peng',cards:[10,10,10]}];g.phase='draw';g.deck=[19];g.draw();refresh();
+      const selfTripletStillSao=g.selfWin()?.hu===12 && document.querySelectorAll('#self-melds [data-meld="sao"] .tile[data-value="19"]').length===3 && Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent==='胡 · 12胡');
       reset(); refresh();
       if (!pengBeforeDrawChi || !pengTakesFreshDraw || !selfChiAfterPengPass) throw new Error('刚摸大拾必须先处理别家碰，再允许摸牌者自摸吃');
-      return {canEatAfterDownstreamDiscard, sortPreserves, realChiPass, chiBanSurvivesChange, changedHandCanHuOwnDiscard, opponentGuosao, selfGuosao, continuousFire, forceDiscardHu, forceSelfHu, forceInitialHu, selfSweepBeforeOthersHu, smallTwoWithTwoFires, selfSmallTwoMustSao};
+      return {canEatAfterDownstreamDiscard, sortPreserves, realChiPass, chiBanSurvivesChange, changedHandCanHuOwnDiscard, opponentGuosao, selfGuosao, continuousFire, forceDiscardHu, forceSelfHu, forceInitialHu, selfSweepBeforeOthersHu, smallTwoWithTwoFires, selfSmallTwoMustSao, externalTripletScoring, huBreakdownMatchesTotal, selfTripletStillSao};
     })()`);
-    assert.deepEqual(passRuleScenarios, {canEatAfterDownstreamDiscard:true, sortPreserves:true, realChiPass:true, chiBanSurvivesChange:true, changedHandCanHuOwnDiscard:true, opponentGuosao:true, selfGuosao:true, continuousFire:true, forceDiscardHu:true, forceSelfHu:true, forceInitialHu:true, selfSweepBeforeOthersHu:true, smallTwoWithTwoFires:true, selfSmallTwoMustSao:true});
+    assert.deepEqual(passRuleScenarios, {canEatAfterDownstreamDiscard:true, sortPreserves:true, realChiPass:true, chiBanSurvivesChange:true, changedHandCanHuOwnDiscard:true, opponentGuosao:true, selfGuosao:true, continuousFire:true, forceDiscardHu:true, forceSelfHu:true, forceInitialHu:true, selfSweepBeforeOthersHu:true, smallTwoWithTwoFires:true, selfSmallTwoMustSao:true, externalTripletScoring:true, huBreakdownMatchesTotal:true, selfTripletStillSao:true});
     console.log('过牌与过扫界面场景通过', passRuleScenarios);
     assert.deepEqual(external, [], '本地页面不应发起网络请求');
     assert.deepEqual(errors, [], '浏览器运行不应抛出异常');

@@ -96,10 +96,13 @@
     if (meld.type === 'sao') return big(meld.cards[0]) ? 6 : 3;
     return sequenceHu(meld.cards);
   }
+  const groupedMeld = cards => ({ type: cards.length === 2 ? 'jiang' : (cards.every(c => c === cards[0]) ? 'sao' : 'chi'), cards: cards.slice() });
   // 对剩余手牌完整分解，取胡数最高的合法组合，而非贪心取第一个组合。
   function winningHand(hand, melds = [], minimum = 10) {
     const quads = quadCount(melds);
     if (melds.length > 7 || hand.length + melds.reduce((n, m) => n + m.cards.length, 0) !== 21 + Math.max(0, quads - 1)) return null;
+    const fixedPairs = melds.filter(m => m.cards.length === 2).length;
+    if (fixedPairs > 1 || (fixedPairs && !quads)) return null;
     const cc = counts(hand);
     const memo = new Map();
     function solve(pairNeeded) {
@@ -127,10 +130,10 @@
       memo.set(key, best);
       return best;
     }
-    const result = solve(quads > 0);
+    const result = solve(quads > 0 && !fixedPairs);
     if (!result || result.groups.length + melds.length !== 7) return null;
     const hu = result.hu + melds.reduce((sum, m) => sum + meldHu(m), 0);
-    return hu >= minimum ? { hu, groups: result.groups } : null;
+    return hu >= minimum ? { hu, groups: result.groups, groupMelds: result.groups.map(groupedMeld) } : null;
   }
   const quadCount = melds => melds.filter(m => m.cards.length === 4).length;
   const waitingSize = player => 20 + Math.max(0, quadCount(player.melds) - 1);
@@ -171,11 +174,29 @@
   function forcedSelfDraw(player, card) {
     return counts(player.hand)[card] >= 2 || player.melds.some(m => ['sao', 'peng'].includes(m.type) && m.cards[0] === card);
   }
+  function winningOnExternalCard(player, card, minimum) {
+    // 逐个指定来牌所在组，手中对子接别人第三张按碰计胡，不能冒充暗刻。
+    const available = counts(player.hand);
+    const candidates = chiOptions(player.hand, card).map(cards => ({ type: 'chi', cards, leadCard: card }));
+    if (available[card] >= 2) candidates.push({ type: 'peng', cards: [card, card, card] });
+    if (quadCount(player.melds) && available[card]) candidates.push({ type: 'jiang', cards: [card, card] });
+    let best = null;
+    for (const incoming of candidates) {
+      const hand = player.hand.slice(), needed = incoming.cards.slice();
+      needed.splice(needed.indexOf(card), 1);
+      needed.forEach(c => remove(hand, c));
+      const win = winningHand(hand, [...player.melds, incoming], minimum);
+      if (win && (!best || win.hu > best.hu)) {
+        best = { ...win, groups: [incoming.cards.slice(), ...win.groups], groupMelds: [incoming, ...win.groupMelds] };
+      }
+    }
+    return best;
+  }
   function winningOnCard(player, card, minimum, source = 'hand', selfDraw = false) {
     // 自摸同牌先暗起/四张成组，不能借新牌凑顺子胡而绕过强制下牌。
     if (selfDraw && forcedSelfDraw(player, card)) return null;
     // 别人摸/打出的牌可以先按普通分组胡，不强迫先升级原来的三个。
-    const ordinary = winningHand([...player.hand, card], player.melds, minimum);
+    const ordinary = selfDraw ? winningHand([...player.hand, card], player.melds, minimum) : winningOnExternalCard(player, card, minimum);
     const upgrade = quadUpgrade(player, card, source, selfDraw);
     if (!upgrade) return ordinary;
     const melds = player.melds.map(m => ({ type: m.type, cards: m.cards.slice() }));
@@ -619,7 +640,7 @@
       return true;
     }
     finish(winner, win, how) {
-      this.result = { winner, hu: win.hu, groups: win.groups, how };
+      this.result = { winner, hu: win.hu, groups: win.groups, groupMelds: win.groupMelds, how };
       this.phase = 'over';
       this.pending = null;
       this.message = NAMES[winner] + (how === '破扫胡' ? '破扫胡' : '胡牌') + ' · ' + win.hu + '胡';

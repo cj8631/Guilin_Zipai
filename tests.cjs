@@ -57,6 +57,74 @@ test('胡牌完整分组、起胡门槛与最高胡数选择', () => {
   assert.equal(winningHand([0, 0, 0, 10, 10, 11], fixed, 0), null);
 });
 const sixGroups = () => [meld([3, 4, 5]), meld([6, 7, 8]), meld([10, 11, 12]), meld([13, 14, 15]), meld([16, 17, 18]), meld([9, 9, 9], 'sao')];
+const screenshotNineHuHand = () => [0,1,2,3,4,5,7,8,9,14,15,16,19,19,12,2,12];
+test('截图大拾接炮只有9胡：小123三胡、大壹碰三胡、大拾碰三胡，10胡门槛不能胡', () => {
+  const p = { hand:screenshotNineHuHand(), melds:[meld([10,10,10], 'peng')] };
+  const before = JSON.stringify(p);
+  for (const source of ['hand','draw']) {
+    const win = winningOnCard(p,19,0,source);
+    assert.equal(win.hu,9);
+    assert.equal(winningOnCard(p,19,10,source),null);
+    assert.equal(win.groupMelds.find(m=>m.cards.join()==='19,19,19').type,'peng');
+    assert.equal([...p.melds,...win.groupMelds].reduce((n,m)=>n+meldHu(m),0),9);
+  }
+  assert.equal(JSON.stringify(p),before,'试算不得把来牌加入手牌或改变原组合');
+  const g = scenario();
+  Object.assign(g.players[0],p);
+  g.players[2].hand=[19,18]; g.active=2; g.discard(19);
+  assert.equal(g.offer().type,'peng','胡数不足只能提示合法的碰，不能弹出强制胡');
+  assert.equal(g.respond('hu'),false);
+});
+test('别人第三张成刻按碰计胡，自摸第三张先暗起按扫计胡，大小字及来牌来源均区分', () => {
+  const fixed = [[0,1,2],[3,4,5],[6,7,8],[10,11,12],[13,14,15],[16,17,18]].map(cards=>meld(cards));
+  const base = fixed.reduce((n,m)=>n+meldHu(m),0);
+  for (const card of [9,19]) {
+    const p = {hand:[card,card], melds:fixed};
+    for (const source of ['hand','draw']) {
+      const win=winningOnCard(p,card,0,source);
+      assert.equal(win.hu,base+(card<10?1:3));
+      assert.equal(win.groupMelds[0].type,'peng');
+    }
+    const g=scenario(); g.minimum=0;
+    g.players[0].hand=p.hand.slice(); g.players[0].melds=fixed.map(m=>meld(m.cards.slice()));
+    g.phase='draw'; g.deck=[card]; g.draw();
+    assert.equal(g.players[0].melds.at(-1).type,'sao');
+    assert.equal(g.selfWin().hu,base+(card<10?3:6));
+  }
+});
+test('一二三、二七十在手中、吃下、自摸或接牌胡时计分一致，小字3胡大字6胡', () => {
+  const fixed=[[3,4,5],[6,7,8],[0,0,10],[13,14,15],[16,17,18],[9,19,19]].map(cards=>meld(cards));
+  for (const cards of [[0,1,2],[1,6,9],[10,11,12],[11,16,19]]) {
+    const expected=cards[0]<10?3:6;
+    assert.equal(winningHand(cards,fixed,0).hu,expected);
+    assert.equal(winningHand([], [...fixed,meld(cards)],0).hu,expected);
+    for (const source of ['hand','draw']) {
+      const win=winningOnCard({hand:cards.slice(1),melds:fixed},cards[0],0,source);
+      assert.equal(win.hu,expected);
+    }
+    assert.equal(winningOnCard({hand:cards.slice(1),melds:fixed},cards[0],0,'draw',true).hu,expected);
+  }
+});
+test('来牌可入顺子时保留手上暗刻的正确胡数，不能把所有同牌刻子一律算碰', () => {
+  for (const card of [7,17]) {
+    const p={hand:[card,card,card,card-2,card-1],melds:fiveScoringGroups()};
+    const win=winningOnCard(p,card,0,'draw');
+    const base=p.melds.reduce((n,m)=>n+meldHu(m),0);
+    assert.equal(win.hu,base+(card<10?3:6));
+    assert.ok(win.groupMelds.some(m=>m.type==='sao'&&m.cards[0]===card));
+    assert.ok(win.groupMelds.some(m=>m.type==='chi'&&m.leadCard===card));
+    assert.equal(win.breakSao,true);
+  }
+});
+test('来牌作将时四张配对和多副四张的胡数保持正确，不得再重复配将', () => {
+  for (const twoQuads of [false,true]) {
+    const fixed=[meld([4,4,4,4],'saochuan'),...(twoQuads?[meld([14,14,14,14],'saochuan')]:[]),...fiveScoringGroups().slice(0,twoQuads?4:5)];
+    const win=winningOnCard({hand:[18],melds:fixed},18,0,'hand');
+    assert.deepEqual(win.groups,[[18,18]]);
+    assert.equal(win.groupMelds[0].type,'jiang');
+    assert.equal(win.hu,fixed.reduce((n,m)=>n+meldHu(m),0));
+  }
+});
 test('胡牌优先于碰牌，即使可碰者更靠近出牌者', () => {
   const g = new Game({ minimum: 0, random: rng(1) });
   g.players[0].hand = [0, 4];
@@ -179,6 +247,7 @@ test('180局自动对战：每步牌数守恒、无死循环，三个起胡设�
       assert.ok(g.result.hu >= g.minimum);
       const p = g.players[g.result.winner];
       assert.equal(p.melds.length + g.result.groups.length, 7);
+      assert.equal([...p.melds, ...g.result.groupMelds].reduce((n,m) => n + meldHu(m), 0), g.result.hu, '显示的每组类型与胡数之和必须等于总胡数');
     }
   }
   assert.ok(wins > 0, '应覆盖胡牌结束路径');
