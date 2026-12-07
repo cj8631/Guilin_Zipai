@@ -52,6 +52,14 @@
     });
     return el;
   }
+  function winningGroups(who) {
+    return game.phase === 'over' && game.result.winner === who ? game.result.groupMelds : null;
+  }
+  function winningGroupView(meld, index) {
+    const el = meldView(meld);
+    el.dataset.winningGroup = index;
+    return el;
+  }
   function discardView(player, who) {
     const area = node('section', 'player-discards');
     area.dataset.discardsFor = who;
@@ -150,6 +158,11 @@
       const matches = group?.querySelectorAll('.tile[data-value="' + move.card + '"]');
       if (matches?.length) return group.dataset.leadCard === String(move.card) ? matches[0] : matches[matches.length - 1];
       if (group) return group;
+    }
+    const winning = Array.from(root.querySelectorAll('[data-winning-group]')).find(group => group.querySelector('.tile[data-value="' + move.card + '"]'));
+    if (winning) {
+      const matches = winning.querySelectorAll('.tile[data-value="' + move.card + '"]');
+      return matches[matches.length - 1];
     }
     return root.querySelector('#hand .tile[data-value="' + move.card + '"]') || root.querySelector('.player-current');
   }
@@ -370,7 +383,7 @@
       hint.textContent = flight.move.type === 'claim' ? NAMES[flight.move.from] + '的牌正在移入' + NAMES[flight.move.to] + '的牌区。' : '请稍候，字牌就位后继续。';
     } else if (game.phase === 'over') {
       addButton(area, '下一局 · 轮换庄家', () => start((game.dealer + 1) % 3));
-      hint.textContent = '本局已结束，电脑的手牌已公开，可在下方查看。';
+      hint.textContent = game.result.winner === null ? '本局已结束，电脑的手牌已公开，可在下方查看。' : '本局已结束，胡牌者的牌已按最终组合归位，电脑手牌已公开。';
     } else if (offer && offer.who === 0) {
       const source = NAMES[game.pending.from] + (game.pending.origin === 'draw' ? '刚摸出' : (game.pending.source === 'draw' ? '摸牌直接打出' : '从手牌打出')) + label(game.pending.card);
       const chiOptions = game.claimChiOptions();
@@ -450,10 +463,13 @@
       reveal.append(node('h3', '', p.name + '最终手牌'));
       const groups = node('div', 'melds');
       p.melds.forEach(m => groups.append(meldView(m)));
+      if (r.winner === i) r.groupMelds.forEach(m => groups.append(meldView(m)));
       reveal.append(groups);
-      const hand = node('div', 'discard-cards mini');
-      p.hand.forEach(c => hand.append(tile(c)));
-      reveal.append(hand);
+      if (r.winner !== i) {
+        const hand = node('div', 'discard-cards mini');
+        p.hand.forEach(c => hand.append(tile(c)));
+        reveal.append(hand);
+      }
       area.append(reveal);
     }
   }
@@ -466,22 +482,25 @@
     const finished = game.phase === 'over';
     for (let i = 1; i < 3; i++) {
       const p = game.players[i];
+      const finalGroups = winningGroups(i);
       const el = $('player-' + i);
       el.classList.toggle('active', !finished && (game.offer()?.who ?? game.active) === i);
       const title = node('div', 'player-title', p.name);
       if (game.dealer === i) title.append(node('span', 'dealer-badge', '庄'));
-      title.append(node('small', '', '手牌 ' + p.hand.length + ' 张 · 已组 ' + p.melds.length + '/7'));
+      title.append(node('small', '', '手牌 ' + p.hand.length + ' 张 · ' + (finalGroups ? '胡牌 7/7 · ' + game.result.hu + '胡' : '已组 ' + p.melds.length + '/7')));
       if (p.closed) title.append(node('small', '', '已封手'));
       const groups = node('div', 'melds');
       p.melds.forEach((m, index) => groups.append(meldView(m, ['sao', 'saochuan'].includes(m.type) && !finished, index)));
+      if (finalGroups) finalGroups.forEach((m, index) => groups.append(winningGroupView(m, index)));
       el.replaceChildren(title, groups, currentView(i), discardView(p, i));
     }
     $('deck-count').textContent = game.deck.length;
     $('dealer-label').textContent = NAMES[game.dealer] + '坐庄';
     $('status').textContent = game.message;
     const p = game.players[0];
-    $('hand-count').textContent = p.hand.length + ' 张' + (game.dealer === 0 ? ' · 庄家' : '') + (p.closed ? ' · 胡数不足，已封手' : '');
-    $('self-score').textContent = '已组 ' + p.melds.length + '/7 · 固定 ' + p.melds.reduce((n, m) => n + meldHu(m), 0) + '胡 · 起胡 ' + game.minimum + '胡';
+    const finalGroups = winningGroups(0);
+    $('hand-count').textContent = p.hand.length + ' 张' + (game.dealer === 0 ? ' · 庄家' : '') + (p.closed ? ' · 胡数不足，已封手' : '') + (finalGroups ? ' · 胡牌已归位' : '');
+    $('self-score').textContent = (finalGroups ? '胡牌 7/7 · 总 ' + game.result.hu : '已组 ' + p.melds.length + '/7 · 固定 ' + p.melds.reduce((n, m) => n + meldHu(m), 0)) + '胡 · 起胡 ' + game.minimum + '胡';
     $('self-melds').replaceChildren(...p.melds.map((m, index) => meldView(m, false, index)));
     $('self-current').replaceChildren(currentView(0));
     $('self-discards').replaceChildren(discardView(p, 0));
@@ -494,54 +513,60 @@
     $('passed-cards').textContent = restrictions.length ? restrictions.join('。') + '。' : '';
     const hand = $('hand');
     hand.replaceChildren();
-    let markedDraw = false;
-    const enabled = game.phase === 'discard' && game.active === 0;
-    prepareLayout(p.hand);
-    const groups = layout.groups;
-    const used = new Set();
-    for (const group of groups) {
-      const grouped = arrangement !== 'size';
-      const container = grouped ? node('div', 'hand-group') : hand;
-      if (grouped) {
-        container.dataset.groupId = group.id;
-        const grip = node('span', 'hand-group-label', '⋮⋮ ' + group.kind);
-        grip.draggable = true;
-        grip.tabIndex = 0;
-        grip.setAttribute('role', 'button');
-        grip.setAttribute('aria-label', group.kind + '，拖动整组或按左右箭头移动');
-        grip.title = '拖动整组换位置，也可按左右箭头移动';
-        container.append(grip);
+    hand.classList.toggle('winning-hand', !!finalGroups);
+    hand.setAttribute('aria-label', finalGroups ? '胡牌最终分组' : '手牌，点击选择要打出的牌');
+    if (finalGroups) {
+      finalGroups.forEach((m, index) => hand.append(winningGroupView(m, index)));
+    } else {
+      let markedDraw = false;
+      const enabled = game.phase === 'discard' && game.active === 0;
+      prepareLayout(p.hand);
+      const groups = layout.groups;
+      const used = new Set();
+      for (const group of groups) {
+        const grouped = arrangement !== 'size';
+        const container = grouped ? node('div', 'hand-group') : hand;
+        if (grouped) {
+          container.dataset.groupId = group.id;
+          const grip = node('span', 'hand-group-label', '⋮⋮ ' + group.kind);
+          grip.draggable = true;
+          grip.tabIndex = 0;
+          grip.setAttribute('role', 'button');
+          grip.setAttribute('aria-label', group.kind + '，拖动整组或按左右箭头移动');
+          grip.title = '拖动整组换位置，也可按左右箭头移动';
+          container.append(grip);
+        }
+        group.ids.forEach(id => {
+        const c = layout.cards.get(id);
+        const i = p.hand.findIndex((value, index) => value === c && !used.has(index));
+        used.add(i);
+        const el = tile(c, true);
+        el.dataset.card = c;
+        el.dataset.index = i;
+        el.dataset.layoutId = id;
+        el.type = 'button';
+        el.disabled = !enabled;
+        el.setAttribute('aria-pressed', String(i === selectedIndex));
+        el.classList.toggle('selected', i === selectedIndex);
+        if (!markedDraw && game.lastDraw?.player === 0 && game.lastDraw.card === c) {
+          el.classList.add('drawn');
+          markedDraw = true;
+        }
+        const wrapper = node('span', 'hand-card');
+        wrapper.dataset.layoutId = id;
+        wrapper.draggable = true;
+        wrapper.title = '拖动' + label(c) + '调整牌序或组合';
+        wrapper.append(el);
+        container.append(wrapper);
+        });
+        if (container !== hand) hand.append(container);
       }
-      group.ids.forEach(id => {
-      const c = layout.cards.get(id);
-      const i = p.hand.findIndex((value, index) => value === c && !used.has(index));
-      used.add(i);
-      const el = tile(c, true);
-      el.dataset.card = c;
-      el.dataset.index = i;
-      el.dataset.layoutId = id;
-      el.type = 'button';
-      el.disabled = !enabled;
-      el.setAttribute('aria-pressed', String(i === selectedIndex));
-      el.classList.toggle('selected', i === selectedIndex);
-      if (!markedDraw && game.lastDraw?.player === 0 && game.lastDraw.card === c) {
-        el.classList.add('drawn');
-        markedDraw = true;
-      }
-      const wrapper = node('span', 'hand-card');
-      wrapper.dataset.layoutId = id;
-      wrapper.draggable = true;
-      wrapper.title = '拖动' + label(c) + '调整牌序或组合';
-      wrapper.append(el);
-      container.append(wrapper);
-      });
-      if (container !== hand) hand.append(container);
     }
     $('sort-size').setAttribute('aria-pressed', String(arrangement === 'size'));
     $('sort-groups').setAttribute('aria-pressed', String(arrangement === 'groups'));
     $('sort-manual').setAttribute('aria-pressed', String(arrangement === 'manual'));
-    $('hand').classList.toggle('manual-layout', arrangement === 'manual');
-    $('hand-dropzone').hidden = !p.hand.length;
+    $('hand').classList.toggle('manual-layout', arrangement === 'manual' && !finalGroups);
+    $('hand-dropzone').hidden = !p.hand.length || !!finalGroups;
     drawActions();
     $('logs').replaceChildren(...game.logs.map(text => node('li', '', text)));
     renderResult();

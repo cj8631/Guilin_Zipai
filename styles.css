@@ -78,6 +78,12 @@ button.tile.selected { transform: translateY(-9px); outline: 2px solid #efc65f; 
 .meld .tile, .mini .tile { width: 24px; height: 35px; gap: 1px; border-radius: 3px; box-shadow: 0 2px 0 #b3aa8c; }
 .meld .tile .num, .mini .tile .num { font-size: 16px; }
 .meld .tile .suit, .mini .tile .suit { font-size: 8px; }
+.hand.winning-hand { align-items: flex-start; gap: 12px; }
+.winning-hand .meld { position: relative; padding: 23px 5px 5px; border: 1px solid #ead39066; border-radius: 6px; background: #ffffff0b; }
+.winning-hand .meld-label { position: absolute; top: 4px; left: 5px; margin: 0; white-space: nowrap; }
+.winning-hand .tile { width: 42px; height: 66px; gap: 3px; border-radius: 5px; box-shadow: 0 3px 0 #ccc3a5; }
+.winning-hand .tile .num { font-size: 27px; }
+.winning-hand .tile .suit { font-size: 10px; }
 .tile.hidden-tile { background: #577265; color: #d0ddcc; border: 1px solid #779083; box-shadow: 0 2px 0 #193d32; }
 .hidden-tile .num { font: 14px "Microsoft YaHei", sans-serif !important; }
 .melds:empty { display: none; }

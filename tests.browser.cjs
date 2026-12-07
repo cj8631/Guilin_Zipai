@@ -250,6 +250,12 @@ async function main() {
       await delay(12);
     }
     assert.equal(ended, true, '应能经界面操作完成整局');
+    const settledWinner = await evaluate(`(() => {
+      const g=window.zipaiTestGame, who=g.result.winner, root=who===0?document.querySelector('.self'):document.getElementById('player-'+who);
+      return {groups:root.querySelectorAll('.meld').length, finalGroups:root.querySelectorAll('[data-winning-group]').length, expected:g.result.groupMelds.length};
+    })()`);
+    assert.equal(settledWinner.groups,7,'赢家本家牌区应展开全部七组');
+    assert.equal(settledWinner.finalGroups,settledWinner.expected,'剩余手牌应按实际胡牌分组归位');
     assert.equal(await evaluate('window.zipaiPublicDrawSeen'), true, '应验证普通摸牌亮牌');
     await delay(360);
     const fireworks = await evaluate(`(() => { const c=document.getElementById('fireworks'); const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let pixels=0; for(let i=3;i<data.length;i+=4) if(data[i]) pixels++; return { running:c.dataset.running, winner:c.dataset.winner, pixels, passThrough:getComputedStyle(c).pointerEvents, banner:document.getElementById('win-celebration').textContent, button:!!document.querySelector('#actions button') }; })()`);
@@ -318,6 +324,7 @@ async function main() {
       const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
       fs.writeFileSync(screenshot, Buffer.from(shot.data, 'base64'));
     }
+    await send('Emulation.setDeviceMetricsOverride', { width:390, height:900, deviceScaleFactor:1, mobile:false });
     const passRuleScenarios = await evaluate(`(() => {
       const g = window.zipaiTestGame;
       document.getElementById('motion').value = 'off';
@@ -427,11 +434,36 @@ async function main() {
       const huBreakdownMatchesTotal=!!nineHuButton && g.result?.hu===9 && totalLabels.length===7 && totalLabels.reduce((n,x)=>n+x,0)===9 && !!incomingPeng && incomingPeng.querySelector('.meld-label').textContent.includes('3胡');
       reset();g.players[0].hand=nineHuHand.slice();g.players[0].melds=[{type:'peng',cards:[10,10,10]}];g.phase='draw';g.deck=[19];g.draw();refresh();
       const selfTripletStillSao=g.selfWin()?.hu===12 && document.querySelectorAll('#self-melds [data-meld="sao"] .tile[data-value="19"]').length===3 && Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent==='胡 · 12胡');
+      reset();
+      const threeFixture=(winner=0) => {
+        g.players[winner].hand=[2,2,12,12,18,17,16];
+        g.players[winner].melds=[{type:'saochuan',cards:[0,0,0,0]},{type:'sao',cards:[6,6,6]},{type:'peng',cards:[7,7,7]},{type:'chi',cards:[4,4,14]}];
+      };
+      threeFixture();g.players[2].hand=[2,9];refresh();document.getElementById('sort-manual').click();
+      g.active=2;g.phase='discard';g.discard(2);document.getElementById('sort-manual').click();
+      document.getElementById('motion').value='on';
+      Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent==='胡 · 14胡')?.click();
+      const huFlight=document.querySelector('.flying-card[data-action="hu"][data-to="0"]');
+      const huTarget=document.querySelector('#hand [data-winning-group][data-meld="peng"] .incoming-tile[data-value="2"]');
+      const winningCardLandsInGroup=!!huFlight && !!huTarget && huTarget.parentElement.querySelectorAll('.tile[data-value="2"]').length===3;
+      document.getElementById('motion').value='off';document.getElementById('motion').dispatchEvent(new Event('change'));
+      const finalHand=()=>Array.from(document.querySelectorAll('#hand [data-winning-group]')).map(m=>Array.from(m.querySelectorAll('.tile')).map(t=>Number(t.dataset.value)));
+      const tripleGroup=document.querySelector('#hand [data-winning-group][data-meld="peng"]');
+      const winningThreeTogether=g.result?.hu===14 && !!tripleGroup && tripleGroup.querySelectorAll('.tile[data-value="2"]').length===3 && document.querySelectorAll('#hand .tile').length===8 && document.querySelectorAll('.self .meld').length===7 && !document.querySelector('#hand .hand-card') && document.getElementById('hand-dropzone').hidden && document.getElementById('self-score').textContent.includes('7/7');
+      const finalCards=JSON.stringify(finalHand()), engineBeforeLayout=JSON.stringify(g.players[0]);
+      for(const id of ['sort-size','sort-groups','sort-manual']) document.getElementById(id).click();
+      const winningGroupsStayPlaced=JSON.stringify(finalHand())===finalCards && JSON.stringify(g.players[0])===engineBeforeLayout && !document.querySelector('#hand [draggable="true"]');
+      if(document.documentElement.scrollWidth>window.innerWidth) throw new Error('胡牌后大牌分组不能溢出窄窗口');
+      reset();threeFixture();g.phase='draw';g.deck=[2];g.draw();refresh();
+      Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent.startsWith('胡'))?.click();
+      const selfDrawGroupsPlaced=g.result?.winner===0 && document.querySelectorAll('.self .meld').length===7 && document.querySelectorAll('#self-melds [data-meld="sao"] .tile[data-value="2"]').length===3 && document.querySelectorAll('#hand [data-winning-group][data-meld="jiang"]').length===1 && document.querySelectorAll('#hand .tile').length===5;
+      reset();threeFixture(1);g.players[0].hand=[2,9];g.discard(2);g.respond('hu');refresh();
+      const computerGroupsPlaced=g.result?.winner===1 && document.querySelectorAll('#player-1 .meld').length===7 && document.querySelectorAll('#player-1 [data-winning-group][data-meld="peng"] .tile[data-value="2"]').length===3 && !document.querySelector('#hand.winning-hand');
       reset(); refresh();
       if (!pengBeforeDrawChi || !pengTakesFreshDraw || !selfChiAfterPengPass) throw new Error('刚摸大拾必须先处理别家碰，再允许摸牌者自摸吃');
-      return {canEatAfterDownstreamDiscard, sortPreserves, realChiPass, chiBanSurvivesChange, changedHandCanHuOwnDiscard, opponentGuosao, selfGuosao, continuousFire, forceDiscardHu, forceSelfHu, forceInitialHu, selfSweepBeforeOthersHu, smallTwoWithTwoFires, selfSmallTwoMustSao, externalTripletScoring, huBreakdownMatchesTotal, selfTripletStillSao};
+      return {canEatAfterDownstreamDiscard, sortPreserves, realChiPass, chiBanSurvivesChange, changedHandCanHuOwnDiscard, opponentGuosao, selfGuosao, continuousFire, forceDiscardHu, forceSelfHu, forceInitialHu, selfSweepBeforeOthersHu, smallTwoWithTwoFires, selfSmallTwoMustSao, externalTripletScoring, huBreakdownMatchesTotal, selfTripletStillSao, winningThreeTogether, winningGroupsStayPlaced, winningCardLandsInGroup, selfDrawGroupsPlaced, computerGroupsPlaced};
     })()`);
-    assert.deepEqual(passRuleScenarios, {canEatAfterDownstreamDiscard:true, sortPreserves:true, realChiPass:true, chiBanSurvivesChange:true, changedHandCanHuOwnDiscard:true, opponentGuosao:true, selfGuosao:true, continuousFire:true, forceDiscardHu:true, forceSelfHu:true, forceInitialHu:true, selfSweepBeforeOthersHu:true, smallTwoWithTwoFires:true, selfSmallTwoMustSao:true, externalTripletScoring:true, huBreakdownMatchesTotal:true, selfTripletStillSao:true});
+    assert.deepEqual(passRuleScenarios, {canEatAfterDownstreamDiscard:true, sortPreserves:true, realChiPass:true, chiBanSurvivesChange:true, changedHandCanHuOwnDiscard:true, opponentGuosao:true, selfGuosao:true, continuousFire:true, forceDiscardHu:true, forceSelfHu:true, forceInitialHu:true, selfSweepBeforeOthersHu:true, smallTwoWithTwoFires:true, selfSmallTwoMustSao:true, externalTripletScoring:true, huBreakdownMatchesTotal:true, selfTripletStillSao:true, winningThreeTogether:true, winningGroupsStayPlaced:true, winningCardLandsInGroup:true, selfDrawGroupsPlaced:true, computerGroupsPlaced:true});
     console.log('过牌与过扫界面场景通过', passRuleScenarios);
     assert.deepEqual(external, [], '本地页面不应发起网络请求');
     assert.deepEqual(errors, [], '浏览器运行不应抛出异常');
