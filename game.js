@@ -332,7 +332,6 @@
     changed(who) {
       const p = this.players[who];
       p.revision++;
-      p.passedPeng = {};
     }
     isBlocked(who, card, action = 'chi') {
       const p = this.players[who];
@@ -340,7 +339,7 @@
       if (action === 'chi') return Object.hasOwn(p.passedChi, card) || p.discardHistory.some(entry => entry.card === card);
       return p.passedChi[card] === p.revision || (action === 'peng' && this.hasPassedPeng(who, card));
     }
-    hasPassedPeng(who, card) { const p = this.players[who]; return p.passedPeng[card] === p.revision; }
+    hasPassedPeng(who, card) { return Object.hasOwn(this.players[who].passedPeng, card); }
     blockedCards(who, action = 'chi') { return Array.from({ length: 20 }, (_, c) => c).filter(c => this.isBlocked(who, c, action)); }
     passOpportunity(who, card, action) {
       const p = this.players[who];
@@ -581,6 +580,7 @@
       if (action === 'chi' && offer.type === 'peng') {
         const options = this.claimChiOptions();
         if (!options[option]) return false;
+        this.passOpportunity(offer.who, pending.card, 'peng');
         offer = { who: offer.who, type: 'chi', options };
       }
       if (action === 'pass') {

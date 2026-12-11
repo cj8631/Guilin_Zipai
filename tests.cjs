@@ -432,7 +432,7 @@ test('上家小2可直接选吃234并下火123和2710，不必先过碰，完整
   assert.equal(physicalSize(g.players[0]), waitingSize(g.players[0]) + 1, '下牌后仍须出一张，张数守恒');
   assert.equal(g.players[2].discardHistory[0].action, 'chi');
   assert.equal(g.players[2].discardHistory[0].claimed, true);
-  assert.equal(g.hasPassedPeng(0, 1), false, '选择吃后已实际变手，不能残留过碰标记');
+  assert.equal(g.hasPassedPeng(0, 1), true, '本来能碰而改吃，也须保留本局过碰记录');
 });
 test('同家碰吃可选时仍可碰；下火配不齐不提供吃，下家出牌也不能吃', () => {
   const peng = twoFireClaim();
@@ -512,7 +512,7 @@ test('上家刚摸大伍，本家可不碰而直接吃大叁大肆大伍并下�
     assert.deepEqual(owner.discardHistory,[{card:8,source:'hand',claimed:false}]);
     assert.equal(g.last.origin,'draw');
     assert.equal(g.last.action,'chi');
-    assert.equal(g.hasPassedPeng(who,14),false,'实际吃牌后不残留过碰');
+    assert.equal(g.hasPassedPeng(who,14),true,'不碰改吃后过碰记录仍保留到本局结束');
   }
 });
 test('刚摸牌过碰后仍可吃，下家把碰吃都放弃才交还摸牌者，直接打出不重复提示', () => {
@@ -867,7 +867,7 @@ test('能碰未碰后自摸同牌为过扫：亮牌、三张下牌，胡数和�
       assert.equal(m.guosao, true);
       assert.deepEqual(m.cards, [card, card, card]);
       assert.equal(meldHu(m), card < 10 ? 3 : 6);
-      assert.equal(g.hasPassedPeng(0, card), false, '实际下牌后清除过碰');
+      assert.equal(g.hasPassedPeng(0, card), true, '实际下牌也不清除本局过碰');
       assert.ok(g.logs.some(s => s.includes('过扫')));
       if (source === 'self') {
         g.phase = 'draw'; g.active = 0; g.deck = [card]; g.draw();
@@ -884,16 +884,60 @@ test('能碰未碰后自摸同牌为过扫：亮牌、三张下牌，胡数和�
     }
   }
 });
-test('过碰后有实际手牌变化，自摸同牌恢复普通暗起', () => {
+test('过碰后有实际手牌变化仍保留过碰，不能胡的自摸同牌仍须过扫', () => {
   const g = scenario();
   g.players[0].hand = [7, 7, 0, 1, 12];
   g.players[2].hand = [7, 19];
   g.active = 2; g.discard(7); g.respond('pass');
   g.active = 0; g.phase = 'discard'; g.discard(12);
-  assert.equal(g.hasPassedPeng(0, 7), false);
+  assert.equal(g.hasPassedPeng(0, 7), true);
   g.active = 0; g.phase = 'draw'; g.deck = [7]; g.draw();
-  assert.equal(g.players[0].melds[0].guosao, undefined);
-  assert.equal(g.lastDraw.public, false);
+  assert.equal(g.players[0].melds[0].guosao, true);
+  assert.equal(g.lastDraw.public, true);
+});
+function passedOneAfterChanges(source='hand') {
+  const g=scenario();
+  g.players[0].hand=[11,16,19,10,0,0,17,17,15,5];
+  g.players[0].melds=[meld([13,13,13,13],'saochuan'),meld([3,3,3],'peng'),meld([8,8,8,8],'kaiduo')];
+  g.players[2].hand=source==='hand'?[0,14,0,17]:[14,0,17];
+  g.active=2;
+  if(source==='hand') g.discard(0);
+  else {g.phase='draw';g.deck=[0];g.draw();}
+  assert.equal(g.offer().type,'peng');assert.equal(g.offer().who,0);
+  g.respond('pass');
+  if(source==='draw') g.rejectDraw();
+  g.phase='discard';g.active=2;g.discard(14);
+  assert.equal(g.offer().type,'chi');assert.equal(g.respond('chi'),true);
+  assert.equal(g.discard(10),true,'吃其他牌并出牌，造成实际变手');
+  return g;
+}
+test('截图小1过碰后吃别牌并出牌，随后别人摸出或打出小1均不能再碰', () => {
+  for(const first of ['hand','draw']) for(const later of ['hand','draw']) {
+    const g=passedOneAfterChanges(first);
+    assert.equal(g.hasPassedPeng(0,0),true);
+    assert.equal(counts(g.players[0].hand)[0],2,'保留小1对子，排除本来无牌可碰');
+    arrangeHand(g.players[0].hand);g.players[0].hand.reverse();
+    assert.equal(g.isBlocked(0,0,'peng'),true);
+    g.active=2;
+    if(later==='hand') {g.phase='discard';g.discard(0);}
+    else {g.players[2].hand.splice(g.players[2].hand.indexOf(0),1);g.phase='draw';g.deck=[0];g.draw();}
+    assert.equal(g.offer(),null);
+    assert.equal(g.respond('peng'),false);
+    assert.equal(g.hasPassedPeng(0,0),true);
+    assert.equal(new Game({random:rng(50)}).hasPassedPeng(0,0),false,'下一局才清除过碰');
+  }
+});
+test('小1过碰变手后仍可合法胡牌，胡牌优先不会被整局禁碰误拦', () => {
+  const g=passedOneAfterChanges();
+  g.players[0].hand=[0,0,4,5,6,11,11];g.changed(0);
+  assert.equal(g.hasPassedPeng(0,0),true);
+  g.active=2;g.phase='discard';g.discard(0);
+  assert.equal(g.offer().who,0);assert.equal(g.offer().type,'hu');
+  assert.equal(g.respond('pass'),false);
+  assert.equal(g.respond('peng'),false);
+  assert.equal(g.respond('hu'),true);
+  assert.equal(g.result.winner,0);
+  assert.equal(g.result.hu,20);
 });
 test('第三副四张及接牌开出第二副四张，也跳过本家出摸并轮到成组者下家', () => {
   const g = scenario();

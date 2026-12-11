@@ -509,7 +509,7 @@
     const pengPassed = Array.from({ length: 20 }, (_, c) => c).filter(c => game.hasPassedPeng(0, c));
     const restrictions = [];
     if (blocked.length) restrictions.push('本局不能吃（能吃未吃或自己已打出）：' + blocked.map(label).join('、') + '；手牌变化也不解除，不因此禁止合法胡牌');
-    if (pengPassed.length) restrictions.push('过碰，暂不能再碰；自摸同牌须过扫，亮一张、暗下两张：' + pengPassed.map(label).join('、') + '；过碰标记在手牌实际变化后解除');
+    if (pengPassed.length) restrictions.push('本局不能碰（能碰未碰）：' + pengPassed.map(label).join('、') + '；手牌变化也不解除，不因此禁止合法胡牌。自摸凑第三张且不能胡时按过扫处理，亮一张、暗下两张');
     $('passed-cards').hidden = !restrictions.length;
     $('passed-cards').textContent = restrictions.length ? restrictions.join('。') + '。' : '';
     const hand = $('hand');

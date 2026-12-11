@@ -334,7 +334,7 @@ async function main() {
       document.getElementById('motion').value = 'off';
       document.getElementById('motion').dispatchEvent(new Event('change'));
       function reset() {
-        g.players.forEach(p => { p.hand=[]; p.melds=[]; p.discards=[]; p.discardHistory=[]; p.passedChi={}; p.closed=false; g.changed(g.players.indexOf(p)); });
+        g.players.forEach(p => { p.hand=[]; p.melds=[]; p.discards=[]; p.discardHistory=[]; p.passedChi={}; p.passedPeng={}; p.closed=false; g.changed(g.players.indexOf(p)); });
         g.pending=null; g.drawn=null; g.last=null; g.lastDraw=null; g.result=null; g.phase='discard'; g.active=0; g.logs=[]; g.minimum=10;
       }
       const refresh = () => document.getElementById('sort-size').click();
@@ -472,7 +472,7 @@ async function main() {
       const pengAndChiTogether=g.offer()?.type==='peng' && Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent==='碰 小2') && exactPlan>=0 && chiButtons[exactPlan]?.dataset.fireCount==='2';
       chiButtons[exactPlan]?.click();
       const groupsAfterChi=Array.from(document.querySelectorAll('#self-melds [data-meld="chi"]')).map(m=>Array.from(m.querySelectorAll('.tile')).map(c=>Number(c.dataset.value)));
-      const smallTwoWithTwoFires=pengAndChiTogether && JSON.stringify(groupsAfterChi)==='[[1,2,3],[1,0,2],[1,6,9]]' && g.players[0].hand.length===8 && document.querySelectorAll('#self-melds [data-fire="true"]').length===2 && !g.hasPassedPeng(0,1);
+      const smallTwoWithTwoFires=pengAndChiTogether && JSON.stringify(groupsAfterChi)==='[[1,2,3],[1,0,2],[1,6,9]]' && g.players[0].hand.length===8 && document.querySelectorAll('#self-melds [data-fire="true"]').length===2 && g.hasPassedPeng(0,1);
       reset();
       g.players[0].hand=smallTwoHand.slice(); g.players[0].melds=[{type:'kaiduo',cards:[19,19,19,19]}];
       g.phase='draw'; g.deck=[1]; g.draw(); refresh();
@@ -525,6 +525,31 @@ async function main() {
       const selfDrawGroupsPlaced=g.result?.winner===0 && g.result.skipSao && document.querySelectorAll('.self .meld').length===7 && document.querySelectorAll('#hand [data-winning-group][data-meld="sao"] .tile[data-value="2"]').length===3 && document.querySelectorAll('#hand [data-winning-group][data-meld="jiang"]').length===1 && document.querySelectorAll('#hand .tile').length===8;
       reset();threeFixture(1);g.players[0].hand=[2,9];g.discard(2);g.respond('hu');refresh();
       const computerGroupsPlaced=g.result?.winner===1 && document.querySelectorAll('#player-1 .meld').length===7 && document.querySelectorAll('#player-1 [data-winning-group][data-meld="peng"] .tile[data-value="2"]').length===3 && !document.querySelector('#hand.winning-hand');
+      const permanentPengChecks=[];
+      for(const source of ['hand','draw']) for(const winning of [false,true]) {
+        reset();
+        g.players[0].hand=[11,16,19,10,0,0,17,17,15,5];
+        g.players[0].melds=[{type:'saochuan',cards:[13,13,13,13]},{type:'peng',cards:[3,3,3]},{type:'kaiduo',cards:[8,8,8,8]}];
+        g.players[2].hand=[0,14,0,17];g.active=2;g.discard(0);refresh();
+        Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent==='过')?.click();
+        g.active=2;g.phase='discard';g.discard(14);refresh();
+        Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent.startsWith('吃 '))?.click();
+        g.discard(10);refresh();
+        const preserved=g.hasPassedPeng(0,0) && Zipai.counts(g.players[0].hand)[0]===2;
+        if(winning){g.players[0].hand=[0,0,4,5,6,11,11];g.changed(0);}
+        g.active=2;
+        if(source==='hand'){g.phase='discard';g.discard(0);}
+        else {g.players[2].hand.splice(g.players[2].hand.indexOf(0),1);g.phase='draw';g.deck=[0];g.draw();}
+        refresh();
+        const text=document.getElementById('passed-cards').textContent;
+        const permanentHint=text.includes('本局不能碰') && text.includes('手牌变化也不解除') && !text.includes('变化后解除');
+        if(winning){
+          const hu=Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent.startsWith('胡'));
+          const allowed=!!hu && g.offer()?.type==='hu';hu?.click();
+          permanentPengChecks.push(preserved && permanentHint && allowed && g.result?.winner===0 && g.result.hu===20);
+        } else permanentPengChecks.push(preserved && permanentHint && g.offer()?.type!=='peng' && !Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent==='碰 小1') && !g.respond('peng'));
+      }
+      if(permanentPengChecks.length!==4 || !permanentPengChecks.every(Boolean)) throw new Error('过碰小1后即使吃牌出牌实际变手，本局仍不能碰，但合法胡牌必须正常提供');
       reset(); refresh();
       if(!freshFiveChiChoice || !freshFiveChiMotion || !freshFiveChiWithFire || !freshFivePassPengCanChi || !freshFiveBothPass) throw new Error('上家刚摸大伍时必须允许本家不碰改吃并完整下火，来牌须从摸牌区移入吃牌组合');
       if (!pengBeforeDrawChi || !pengTakesFreshDraw || !selfChiAfterPengPass) throw new Error('刚摸大拾必须先处理别家碰，再允许摸牌者自摸吃');
