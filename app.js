@@ -97,6 +97,7 @@
       area.append(caption, tile(game.last.card));
     } else if (game.drawn?.player === who) {
       area.dataset.event = 'draw';
+      area.dataset.public = String(game.drawn.public);
       caption.append(node('strong', '', who === 0 ? '你摸到' : (game.drawn.public ? '刚摸出' : '已摸牌')), node('small', '', game.phase === 'claim' ? '等待接牌回应' : '等待处理'));
       area.append(caption, tile(game.drawn.card, false, who !== 0 && !game.drawn.public));
     } else if (game.last?.claimed && game.last.from === who && game.last.claimedBy === who) {
@@ -405,7 +406,7 @@
         addButton(area, '胡 · ' + offer.win.hu + '胡', () => act(() => game.respond('hu')), 'hu');
         hint.textContent = source + '，你可以胡牌。';
       }
-      if (game.mustHu()) hint.textContent = source + '，合法能胡必须胡，请点击胡牌。';
+      if (game.mustHu()) hint.textContent = offer.win.skipOpen ? '自摸已满足胡牌条件，可免开舵／扫穿直接胡牌，请点击胡。' : source + '，合法能胡必须胡，请点击胡牌。';
       else if (offer.type !== 'kaiduo') addButton(area, offer.type === 'peng' && chiOptions.length ? '过碰' : '过', () => act(() => game.respond('pass')), 'secondary');
     } else if (game.active === 0 && game.phase === 'draw') {
       addButton(area, game.deck.length ? '摸一张' : '结算流局', () => act(() => game.draw()));
@@ -414,7 +415,7 @@
       const win = game.selfWin();
       if (win) {
         addButton(area, '胡 · ' + win.hu + '胡', () => act(() => game.hu()), 'hu');
-        hint.textContent = '自摸合法能胡必须胡，请点击胡牌。';
+        hint.textContent = win.skipOpen ? '自摸已满足胡牌条件，可免开舵／扫穿直接胡牌，请点击胡。' : '自摸合法能胡必须胡，请点击胡牌。';
         return;
       }
       const options = game.drawChiOptions();
@@ -450,7 +451,7 @@
     if (game.phase !== 'over') return;
     const r = game.result;
     area.append(node('h2', '', r.winner === null ? '本局流局' : NAMES[r.winner] + (r.how === '破扫胡' ? '破扫胡' : '胡牌') + ' · ' + r.hu + '胡'));
-    area.append(node('p', '', r.winner === null ? (r.reason === 'closed' ? '三家均已封手，无人胡牌。可以重新发牌再来一局。' : '底牌摸完，无人胡牌。可以重新发牌再来一局。') : r.how + '。下方展示最终分组；本版只记录本局胡数，不计算醒牌、舵数和特殊加分。'));
+    area.append(node('p', '', r.winner === null ? (r.reason === 'closed' ? '三家均已封手，无人胡牌。可以重新发牌再来一局。' : '底牌摸完，无人胡牌。可以重新发牌再来一局。') : r.how + (r.skipOpen ? '（免开舵／扫穿）' : '') + '。下方展示最终分组；本版只记录本局胡数，不计算醒牌、舵数和特殊加分。'));
     if (r.winner !== null) {
       const groups = node('div', 'melds');
       game.players[r.winner].melds.forEach(m => groups.append(meldView(m)));

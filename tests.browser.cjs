@@ -176,8 +176,12 @@ async function main() {
         }
         if (!document.getElementById('result').hidden) return 'over';
         for (const area of document.querySelectorAll('.player-current[data-event="draw"]')) {
-          if (area.querySelector('.hidden-tile')) throw new Error('待处理的普通摸牌必须明示，不能当作暗起藏牌');
-          window.zipaiPublicDrawSeen = true;
+          if(area.dataset.public==='false') {
+            if(area.dataset.currentPlayer!=='0' && !area.querySelector('.hidden-tile')) throw new Error('电脑暗摸的免开扫待胡牌必须隐藏');
+          } else {
+            if (area.querySelector('.hidden-tile')) throw new Error('待处理的普通摸牌必须明示，不能当作暗起藏牌');
+            window.zipaiPublicDrawSeen = true;
+          }
         }
         if (document.querySelector('.center .tile')) throw new Error('出牌不应回到桌子中央');
         const current = document.querySelector('.player-current[data-event="discard"]');
@@ -419,6 +423,26 @@ async function main() {
         sweepChecks.push(visibility && noInterception && privateLog);
       }
       const selfSweepBeforeOthersHu=sweepChecks.length===6 && sweepChecks.every(Boolean);
+      const exemptChecks=[];
+      for(const from of [0,1]) for(const type of ['peng','sao']) for(const form of ['sequence','quad']) {
+        reset();
+        const own=g.players[from];
+        own.hand=form==='sequence'?[5,6]:[13,13];
+        own.melds=[[0,1,2],[1,6,9],[10,11,12],[11,16,19],[13,14,15]].map(cards=>({type:'chi',cards}));
+        own.melds.push({type,cards:[7,7,7]});
+        const original=JSON.stringify(own);
+        g.active=from;g.phase='draw';g.deck=[7];g.draw();refresh();
+        const noOpeningYet=g.offer()?.who===from && g.offer()?.type==='hu' && g.offer()?.win.skipOpen && JSON.stringify(own)===original && g.drawn?.public===(type==='peng') && !g.respond('pass') && !g.rejectDraw();
+        const ownerRoot=from===0?document.querySelector('.self'):document.getElementById('player-'+from);
+        const privacy=from===0 || type==='peng' || (!!ownerRoot.querySelector('.player-current .hidden-tile') && !g.logs.some(s=>s.includes('小8')));
+        if(from===0) {
+          if(!document.getElementById('hint').textContent.includes('免开舵／扫穿')) throw new Error('直接自摸胡牌须提示免开扫');
+          Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent.startsWith('胡'))?.click();
+        } else {g.stepBot();refresh();}
+        const finalRoot=from===0?document.querySelector('.self'):document.getElementById('player-'+from);
+        exemptChecks.push(noOpeningYet && privacy && g.result?.winner===from && g.result.skipOpen && g.result.how==='自摸' && finalRoot.querySelectorAll('.meld').length===7 && document.getElementById('result').textContent.includes('免开舵／扫穿') && !g.logs.some(s=>s.includes('暗扫下牌')||s.includes('明开舵下牌')) && (form==='sequence'?own.melds.at(-1).cards.length===3:own.melds.at(-1).cards.length===4));
+      }
+      if(exemptChecks.length!==8 || !exemptChecks.every(Boolean)) throw new Error('自摸第四张合法胡牌须免先开扫，确认胡前保持原三张，暗摸牌对电脑之外保持隐藏');
       reset();
       const smallTwoHand=[0,1,1,2,2,3,5,6,9,10,11,11,15,15,16,18];
       g.players[0].hand=smallTwoHand.slice(); g.players[0].melds=[{type:'kaiduo', cards:[19,19,19,19]}];
