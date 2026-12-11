@@ -383,7 +383,8 @@
       area.append(node('span', 'waiting', '字牌移动中…'));
       hint.textContent = flight.move.type === 'claim' ? NAMES[flight.move.from] + '的牌正在移入' + NAMES[flight.move.to] + '的牌区。' : '请稍候，字牌就位后继续。';
     } else if (game.phase === 'over') {
-      addButton(area, '下一局 · 轮换庄家', () => start((game.dealer + 1) % 3));
+      const nextDealer = game.result.winner ?? game.dealer;
+      addButton(area, '下一局 · ' + NAMES[nextDealer] + '坐庄', () => start(nextDealer));
       hint.textContent = game.result.winner === null ? '本局已结束，电脑的手牌已公开，可在下方查看。' : '本局已结束，胡牌者的牌已按最终组合归位，电脑手牌已公开。';
     } else if (offer && offer.who === 0) {
       const source = NAMES[game.pending.from] + (game.pending.origin === 'draw' ? '刚摸出' : (game.pending.source === 'draw' ? '摸牌直接打出' : '从手牌打出')) + label(game.pending.card);

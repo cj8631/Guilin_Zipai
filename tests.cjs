@@ -18,7 +18,7 @@ function checkConservation(game) {
     assert.equal(physicalSize(p), expected, '手牌与三张/四张组合的总张数');
   }
 }
-test('发牌：80张牌守恒，轮换庄家，庄21闲20底19', () => {
+test('发牌：80张牌守恒，各家坐庄，庄21闲20底19', () => {
   for (let dealer = 0; dealer < 3; dealer++) {
     const g = new Game({ random: rng(40 + dealer), dealer });
     assert.ok(g.deck.length <= 19);

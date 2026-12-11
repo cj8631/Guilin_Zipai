@@ -318,7 +318,7 @@ async function main() {
     await evaluate("document.getElementById('motion').value = 'auto'");
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await delay(60);
-    assert.equal(await evaluate("document.getElementById('dealer-label').textContent"), '电脑甲坐庄');
+    assert.equal(await evaluate("document.getElementById('dealer-label').textContent"), ['你', '电脑甲', '电脑乙'][Number(fireworks.winner)] + '坐庄');
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: false });
     assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth'), true, '窄窗口不应横向溢出');
     assert.equal(await evaluate("!!document.querySelector('.flying-card')"), false, '减少动态效果时应直接就位');
@@ -557,9 +557,41 @@ async function main() {
     })()`);
     assert.deepEqual(passRuleScenarios, {canEatAfterDownstreamDiscard:true, sortPreserves:true, realChiPass:true, chiBanSurvivesChange:true, changedHandCanHuOwnDiscard:true, opponentGuosao:true, selfGuosao:true, continuousFire:true, forceDiscardHu:true, forceSelfHu:true, forceInitialHu:true, selfSweepBeforeOthersHu:true, smallTwoWithTwoFires:true, selfSmallTwoMustSao:true, externalTripletScoring:true, huBreakdownMatchesTotal:true, selfTripletStillSao:true, winningThreeTogether:true, winningGroupsStayPlaced:true, winningCardLandsInGroup:true, selfDrawGroupsPlaced:true, computerGroupsPlaced:true});
     console.log('过牌与过扫界面场景通过', passRuleScenarios);
+    const nextDealers = await evaluate(`(() => {
+      document.getElementById('motion').value='off';
+      const scenarios=[0,null,2,2,null,1,null], results=[];
+      for (const winner of scenarios) {
+        const g=window.zipaiTestGame, previousDealer=g.dealer;
+        g.players.forEach((p,i)=>{p.hand=[];p.melds=[];p.discards=[];p.discardHistory=[];p.passedChi={};p.passedPeng={};p.closed=false;g.changed(i);});
+        g.pending=null;g.drawn=null;g.last=null;g.lastDraw=null;g.result=null;g.logs=[];g.minimum=10;
+        if(winner===null) {
+          g.phase='draw';g.active=previousDealer;g.deck=[];g.draw();
+        } else {
+          const source=(winner+2)%3;
+          g.players[winner].hand=[1,2];
+          g.players[winner].melds=[[3,4,5],[6,7,8],[10,11,12],[13,14,15],[16,17,18],[9,9,9]].map((cards,i)=>({cards,type:i===5?'sao':'chi'}));
+          g.players[source].hand=[0,18];g.phase='discard';g.active=source;g.deck=[19];
+          if(!g.discard(0) || g.offer()?.who!==winner || !g.respond('hu')) throw new Error('坐庄测试必须先实际胡牌');
+        }
+        if(g.phase!=='over' || g.result.winner!==winner) throw new Error('未正确完成坐庄测试本局');
+        document.getElementById('sort-size').click();
+        const expected=winner??previousDealer, label=Zipai.NAMES[expected]+'坐庄';
+        const button=document.querySelector('#actions button');
+        if(button?.textContent!=='下一局 · '+label) throw new Error('下一局应明确提示坐庄者');
+        button.click();
+        const next=window.zipaiTestGame;
+        if(next===g || next.dealer!==expected || next.active!==expected || next.phase!=='discard' || document.getElementById('dealer-label').textContent!==label) throw new Error('胡牌者必须坐庄，流局必须保庄');
+        if(!next.logs.some(log=>log.includes(Zipai.NAMES[expected]+'坐庄'))) throw new Error('开局日志应标明正确庄家');
+        next.players.forEach((p,i)=>{if(Zipai.physicalSize(p)!==Zipai.waitingSize(p)+Number(i===expected)) throw new Error('新庄应多发一张牌');});
+        if(next.players.some(p=>Object.keys(p.passedChi).length || Object.keys(p.passedPeng).length)) throw new Error('新一局应重置过牌记录');
+        results.push(next.dealer);
+      }
+      return results;
+    })()`);
+    assert.deepEqual(nextDealers, [0,0,2,2,2,1,1], '应覆盖玩家坐庄、两家电脑坐庄、连庄和流局保庄');
     assert.deepEqual(external, [], '本地页面不应发起网络请求');
     assert.deepEqual(errors, [], '浏览器运行不应抛出异常');
-    console.log(JSON.stringify({ passed: true, testSeed, initial, ordinaryDrawFaceUp:true, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, localCelebration, celebrationScrollAndResize:true, rejectedDraws: rejected, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, rotatedDealer: true, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
+    console.log(JSON.stringify({ passed: true, testSeed, initial, ordinaryDrawFaceUp:true, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, localCelebration, celebrationScrollAndResize:true, rejectedDraws: rejected, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, nextDealers, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
     await send('Browser.close').catch(() => {});
   } finally {
     clearTimeout(timeout);
