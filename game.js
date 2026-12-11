@@ -90,6 +90,7 @@
     plan.groups.forEach((group, index) => player.melds.push({ type: 'chi', cards: sorted(group), leadCard: card, ...(source === 'draw' ? { source } : {}), ...(index ? { fire: true } : {}) }));
   }
   function meldHu(meld) {
+    if (meld.noHu && ['sao', 'peng'].includes(meld.type)) return 0;
     if (meld.type === 'saochuan') return big(meld.cards[0]) ? 12 : 9;
     if (meld.type === 'kaiduo') return big(meld.cards[0]) ? 9 : 6;
     if (meld.type === 'peng') return big(meld.cards[0]) ? 3 : 1;
@@ -174,11 +175,14 @@
   function forcedSelfDraw(player, card) {
     return counts(player.hand)[card] >= 2 || player.melds.some(m => ['sao', 'peng'].includes(m.type) && m.cards[0] === card);
   }
+  function selfSweep(player, card) {
+    return counts(player.hand)[card] >= 2 || player.melds.some(m => m.type === 'sao' && m.cards[0] === card);
+  }
   function winningOnExternalCard(player, card, minimum) {
     // 逐个指定来牌所在组，手中对子接别人第三张按碰计胡，不能冒充暗刻。
     const available = counts(player.hand);
     const candidates = chiOptions(player.hand, card).map(cards => ({ type: 'chi', cards, leadCard: card }));
-    if (available[card] >= 2) candidates.push({ type: 'peng', cards: [card, card, card] });
+    if (available[card] >= 2) candidates.push({ type: 'peng', cards: [card, card, card], ...(Object.hasOwn(player.passedPeng || {}, card) ? { noHu: true } : {}) });
     if (quadCount(player.melds) && available[card]) candidates.push({ type: 'jiang', cards: [card, card] });
     let best = null;
     for (const incoming of candidates) {
@@ -193,12 +197,14 @@
     return best;
   }
   function winningOnCard(player, card, minimum, source = 'hand', selfDraw = false) {
+    // 黄金岛八一字牌：扫穿／扫 ＞ 胡 ＞ 开舵／碰 ＞ 吃。
+    // 必须先实际锁定扫、扫穿，随后按新的手牌判断胡，不能拆扫凑顺子。
+    if (selfDraw && selfSweep(player, card)) return null;
     const upgrade = quadUpgrade(player, card, source, selfDraw);
-    // 自摸第三、第四张都先判合法胡牌，不能胡时才执行暗起或开扫。
     // 别人摸/打出的牌可以先按普通分组胡，不强迫先升级原来的三个。
     const ordinary = selfDraw ? winningHand([...player.hand, card], player.melds, minimum) : winningOnExternalCard(player, card, minimum);
-    if (!upgrade) return ordinary && selfDraw && forcedSelfDraw(player, card) ? { ...ordinary, skipSao: true } : ordinary;
-    const melds = player.melds.map(m => ({ type: m.type, cards: m.cards.slice() }));
+    if (!upgrade) return ordinary;
+    const melds = player.melds.map(m => ({ ...m, cards: m.cards.slice() }));
     const hand = player.hand.slice();
     if (upgrade.index >= 0) {
       melds[upgrade.index].type = upgrade.type;
@@ -369,20 +375,12 @@
       this.last = null;
       const from = this.active, order = [from, (from + 1) % 3, (from + 2) % 3], queue = [];
       const guosao = counts(p.hand)[card] === 2 && this.hasPassedPeng(from, card);
-      const selfSao = counts(p.hand)[card] >= 2 || p.melds.some(m => m.type === 'sao' && m.cards[0] === card);
+      const selfSao = selfSweep(p, card);
       const concealed = selfSao && !guosao;
-      const exemptWin = forcedSelfDraw(p, card) ? winningOnCard(p, card, this.minimum, 'draw', true) : null;
-      const publicDraw = !concealed && !exemptWin?.skipSao;
+      const publicDraw = !concealed;
       this.lastDraw.public = publicDraw;
       this.log(p.name + (publicDraw ? '摸出' + label(card) + '（明牌）。' : ('摸了一张牌' + (from === 0 ? '（' + label(card) + '）' : '') + '。')));
       this.drawn = { player: from, card, public: publicDraw };
-      if (exemptWin) {
-        // 保留原手牌和待处理摸牌，只提供自摸胡；结算时才按最终胡型归位。
-        this.pending = { from, card, source: 'draw', origin: 'draw', queue: [{ who: from, type: 'hu', win: exemptWin }], index: 0 };
-        this.phase = 'claim';
-        this.nextClaim();
-        return true;
-      }
       // 暗起、暗扫、过扫都先在本家下牌；过扫虽亮一张，也不能被别家胡。
       if (selfSao) {
         this.resolveDraw();
@@ -423,7 +421,7 @@
         const guosao = this.hasPassedPeng(who, card) && counts(p.hand)[card] === 2;
         this.drawn = null;
         const kind = acceptForced(p, card);
-        if (guosao) p.melds.find(m => m.type === 'sao' && m.cards[0] === card).guosao = true;
+        if (guosao) Object.assign(p.melds.find(m => m.type === 'sao' && m.cards[0] === card), { guosao: true, noHu: true });
         this.changed(this.active);
         if (kind) this.log(p.name + (guosao ? '过扫：' + label(card) + '，亮一张、暗下两张' : { sao: '暗起下牌', saochuan: '暗扫下牌', kaiduo: '明开舵下牌' }[kind]) + '。');
         this.afterForced();
@@ -450,6 +448,7 @@
     drawChiOptions() {
       if (this.phase !== 'drawChoice' || !this.drawn) return [];
       const p = this.players[this.active];
+      if (forcedSelfDraw(p, this.drawn.card)) return [];
       return !this.isBlocked(this.active, this.drawn.card) ? chiPlans(p.hand, this.drawn.card) : [];
     }
     keepDraw(option = 0) {
@@ -469,6 +468,7 @@
     }
     rejectDraw() {
       if (this.phase !== 'drawChoice' || !this.drawn) return false;
+      if (forcedSelfDraw(this.players[this.active], this.drawn.card)) return false;
       if (this.selfWin()) return false;
       const card = this.drawn.card;
       if (this.drawChiOptions().length) this.passOpportunity(this.active, card, 'chi');
@@ -653,11 +653,11 @@
       return true;
     }
     finish(winner, win, how) {
-      this.result = { winner, hu: win.hu, groups: win.groups, groupMelds: win.groupMelds, how, ...(win.skipOpen ? { skipOpen: true } : {}), ...(win.skipSao ? { skipSao: true } : {}) };
+      this.result = { winner, hu: win.hu, groups: win.groups, groupMelds: win.groupMelds, how, ...(win.skipOpen ? { skipOpen: true } : {}) };
       this.phase = 'over';
       this.pending = null;
       this.message = NAMES[winner] + (how === '破扫胡' ? '破扫胡' : '胡牌') + ' · ' + win.hu + '胡';
-      this.log(NAMES[winner] + how + (win.skipSao ? '（胡牌优先，免先暗起／过扫）' : win.skipOpen ? '（免开舵／扫穿）' : '') + '，共' + win.hu + '胡。本局结束。');
+      this.log(NAMES[winner] + how + (win.skipOpen ? '（免开舵）' : '') + '，共' + win.hu + '胡。本局结束。');
     }
     // 只执行一步，界面负责节奏；电脑出牌策略只读取自己的手牌。
     stepBot() {

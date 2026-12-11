@@ -189,7 +189,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       </div>
     </header>
 
-    <div class="notice">胡牌优先：自摸第三、第四张合法能胡都直接确认，免先暗起／过扫或开舵／扫穿；不能胡才强制下牌。暗牌不被别家截胡，碰优先于吃。<a href="#rules">查看规则</a></div>
+    <div class="notice">黄金岛八一规则：扫穿／扫 → 胡 → 开舵／碰 → 吃。自摸第三张先扫、暗组第四张先扫穿，再判胡；胡牌只可免开舵。<a href="#rules">查看规则</a></div>
 
     <section class="table" aria-label="牌桌">
       <div class="opponents">
@@ -226,29 +226,29 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       <p>这是一份可玩的桂林字牌简化原型，部分摸牌与响应流程有所简化，不用于判断完整地方规则。</p>
       <ul>
         <li><strong>牌与发牌：</strong>小字用阿拉伯数字 1～10，大字用汉字壹、贰、叁、肆、伍、陆、柒、捌、玖、拾，各四张，共 80 张。三人对局，庄家 21 张，其余各 20 张，底牌通常 19 张。起手多副四张时补齐相应张数。第一局你坐庄，之后谁胡牌谁做下一局庄家，流局则原庄家继续坐庄。</li>
-        <li><strong>摸牌与出牌：</strong>点击“摸一张”后，先判定本家能否合法自摸胡；第三张、第四张同牌都可直接进入胡牌确认，免先暗起／过扫或开舵／扫穿。不能胡才执行相应强制下牌，这些暗牌不被其他家截胡。其余公开摸牌先检查全桌合法胡牌，再检查别人能否明开舵、碰牌；刚摸出的明牌可直接被接走，无需等待摸牌者选择吃或打出。碰大于吃，包括摸牌者自摸吃：例如别人刚摸大拾，你手里有两张大拾且可碰，就先让你选择。若你是摸牌者的下家，既可碰又有完整吃与下火方案，也可不碰改吃；处理完这些回应后才交回摸牌者继续。直接打出同张摸牌不会重复提示已放弃的碰吃。无胡牌豁免、须强制下牌时，不能借该张凑顺子绕过下牌。其余情况选择“吃并下牌”或“不要，直接打出”，不能自由收作散牌。实际手牌打出与摸牌直接打出分开记录来源。</li>
+        <li><strong>摸牌与出牌：</strong>点击“摸一张”后，自摸第三张先扫（有过碰记录则过扫），暗组三张自摸第四张先扫穿；完成下牌后才按锁定后的牌型判胡，不能把扫牌拆成顺子或将牌。其余公开摸牌先检查全桌合法胡牌，再检查开舵、碰牌，最后才允许摸牌者吃或直接打出。碰大于吃，包括摸牌者的自摸吃。明牌可直接被接走；直接打出的同张摸牌不重复提示已放弃的碰吃。摸牌不能自由收作散牌。</li>
         <li><strong>摸牌明暗：</strong>不能暗起、暗扫的普通摸牌必须亮牌，不作为暗牌藏在摸牌者牌区。真正自己摸到第三张可暗起，暗起三张自摸第四张可暗扫，下成暗组后对另外两家隐藏；明碰升级则为明开舵。例：你手里已有两个以上小8，别人摸到小8时不可能再凑出暗起，因此他摸出的该张必亮；他普通吃牌也须明示下牌。</li>
         <li><strong>理牌与拖动：</strong>“大小排序”按大小与数值排列，“组合理牌”自动归拢顺子、对子等。可直接拖动单张到其他牌前调整顺序，或拖进某个组合；拖到下方虚线区会新建组合。拖动组名可移动整组，拖到虚线区则移到最后。组名获得焦点后也可按左右箭头换位。拖动后自动进入“手动理牌”，吃碰或出牌后保留剩余分组；自动理牌按钮会重新整理。所有理牌只调整显示，不算实际下牌，不解除过牌限制。</li>
         <li><strong>吃与下火：</strong>可吃自己的摸牌或上家打出的牌，支持同大小连续三张、二七十、同数绞牌。吃后手中若还有与来牌完全相同的牌，必须将其另配两张组成合法吃牌一起下火；若还有同牌则继续下火。全部组合一起明示下牌并锁定，之后出一张散牌。配不齐下火、或下完无牌可出时不能吃；若直接成胡则走胡牌入口。主吃本身已用掉原同牌时，不重复下火。</li>
-        <li><strong>本家碰吃选择：</strong>上家已经打出或刚摸出明牌时，若本家既能碰，也有完整吃牌与下火方案，按钮会一起显示，可直接选碰或吃，无需先过碰。例如手里两张小2，其他搭牌齐全时，可吃“小2、小3、小4”，同时下火“小2、小1、小3”及“小2、小7、小10”。上家刚摸大伍时，手里两张大伍、小5、大叁、大肆，可不碰改吃“大伍、大叁、大肆”，下火“大伍、小5、大伍”，也可交换主吃与下火。选择“过碰”后仍可继续选吃；过碰、过吃都放弃后才轮到摸牌者处理。别家的碰仍优先于本家的吃，禁吃或下火配不齐不提供吃牌；自摸同牌合法能胡时直接胡，不能胡才暗起或过扫，不能任意改吃。</li>
+        <li><strong>本家碰吃选择：</strong>上家已打出或刚摸出明牌时，本家既可碰又有完整吃与下火方案，可直接选碰或吃；改吃算过碰。别家的碰仍优先于本家的吃。例：两张小2可吃“小2、小3、小4”，下火“小2、小1、小3”和“小2、小7、小10”；两张大伍、小5、大叁、大肆，可不碰改吃“大伍、大叁、大肆”并下火“大伍、小5、大伍”。若自己摸到第三张，则必须先扫或过扫，再判胡，不能改吃。</li>
         <li><strong>明示顺序：</strong>吃进的那张牌必须排在组合最前面，其他两张按数值排列。例：用大壹、大贰吃大叁，显示“大叁、大壹、大贰”；用大贰、大叁吃大壹，显示“大壹、大贰、大叁”。自摸吃牌、接牌吃牌、按钮方案和记录均同步此顺序，下火组合也把同牌放在前面。顺序只用于显示，不改变胡数。</li>
         <li><strong>本局禁吃：</strong>确实能吃却未吃，或自己曾打出过的同张牌，本局都不能再吃；手牌变化、吃碰下牌、暗起、升级和理牌均不解除，下一局才清除。自己打出的牌即使被别人取走，也仍算打出过。下家出牌时本来不能吃、下火配不齐、吃牌机会被别家优先接走，都不误记过吃。此限制不禁止合法胡牌：有胡必胡，不以“这张牌此前出过”为由禁胡；变手后按当前牌型正常判断。手牌未变且前次本已能胡却不胡属于违规，程序首次合法能胡时就强制胡，不能跳过后等下一张。</li>
-        <li><strong>胡牌优先与强制动作：</strong>自摸第三、第四张只要组成合法完整胡型并达到起胡数，都直接进入胡牌确认，不先执行暗起、过扫、开舵或扫穿。确认前原手牌、已下组合与独立摸牌保持不变，胡后按实际胡型归位、计胡。不能胡或胡数不足时，才自动执行对应强制下牌；有胡必胡仍执行，不能借此随意过牌、改吃或出牌。</li>
-        <li><strong>本局禁碰与过扫：</strong>能碰却选择不碰，本局都不能再碰同张牌；出牌、吃碰下牌、暗起、升级和理牌造成的手牌变化均不解除，下一局才清除。本来能碰而改选吃并下火，也记录过碰。此记录不禁止合法胡牌，有胡仍先胡；自摸同牌凑成第三张且不能胡时仍按过扫下牌，亮一张、暗下两张，其他家不能截胡。过扫按暗起计胡（小字3胡、大字6胡），第四张处理也沿用暗起：合法能胡可免先开扫，其余自摸为暗扫，接别人摸牌或手牌打出为明开舵。</li>
-        <li><strong>碰与暗起：</strong>手上两张相同牌可碰他人打出的第三张；起手三张自动暗起（扫），自摸第三张先判胡，不能胡才暗起，三张必须移到下牌区。自己能看见牌面，另外两家只看到三张暗牌，结束后公开。扫穿同样隐藏牌面。下牌后不能拆开。最后两张散牌不再吃碰；最后三张合法能胡则直接确认，不能胡仍须暗起，若七组全下完却不足起胡数，本版标为封手，该家本局不再摸吃碰，由其他人继续。</li>
-        <li><strong>四张同牌：</strong>起手四张一起暗扫（扫穿）。暗起的三张：自己摸第四张为暗扫；别人摸出或从手牌打出的第四张为明开舵。明碰的三张：只可接自己或别人摸出的第四张明开舵，不能接手牌打出的第四张开舵。自摸第四张合法能胡可免先开舵／扫穿展示；未成胡时，第一副四张正常出牌；第二副及以后成组时，不出牌也不摸牌，直接轮到下家摸。起手第二副起各补一张。</li>
-        <li><strong>破扫胡与自摸胡优先：</strong>已有三个小8（明碰、暗起或手上）且等小6、小7时，别人摸小8可按678普通分组胡，不必先开舵，这叫“破扫胡”。自己摸第三张或第四张小8，只要合法胡牌成立，也可直接按最终胡型胡，不先暗起或开扫。例如两个小8加小6、小7，自摸第三张若可组成678及一对8，并符合完整牌型、配将和起胡数，就直接胡。不能胡才暗起、过扫或开扫；已有下牌组合仍不可拆动。</li>
+        <li><strong>胡牌优先与强制动作：</strong>黄金岛官网顺序是“扫穿或扫 ＞＞ 胡牌 ＞＞ 开舵或碰 ＞＞ 吃”。扫穿、扫和开舵均强制；先完成扫／扫穿，随后按新牌型和胡息检查胡牌。胡牌时可以不开舵，这项豁免只适用于开舵，不能免扫或扫穿。</li>
+        <li><strong>本局禁碰与过扫：</strong>能碰却不碰，本局不能再碰同张牌，手牌变化也不解除；改选吃也算过碰，下一局清除。自摸第三张先过扫，亮一张、暗下两张，其他家不能截胡，再按下牌后的牌型判胡。官网规定过碰牌不算胡息：过碰同牌接第三张成三张，或自摸过扫，该三张均记0胡。第四张仍按来源升级为扫穿或明开舵，按对应四张组合计胡。</li>
+        <li><strong>碰与暗起：</strong>手上两张同牌可碰他人明牌；起手三张是坎，不得拆散，本版自动归为暗组辅助展示。自己摸第三张先扫，三张移到下牌区再判胡，自己可见，另两家只见暗牌。扫穿同样隐藏。最后三张也先扫；若七组已全下完但不足起胡数，本版标为封手，不再摸吃碰，由其他家继续。</li>
+        <li><strong>四张同牌：</strong>起手四张、手中坎或已扫三张自摸第四张属于扫穿，先强制成四张，再判胡。暗组三张接别人第四张为明开舵；明碰三张只可接摸出的第四张开舵，不能接手牌打出的第四张。明碰自摸第四张也属于开舵，合法能胡可免开舵。起手两副扫穿补一张；补牌形成新四张则继续补齐。行牌中第一副四张后正常出牌，第二副及以后成组后不出牌、不额外摸牌，轮到下家摸。</li>
+        <li><strong>破扫胡与先扫后胡：</strong>已有三个小8且等小6、小7，别人摸小8时可按678胡，胡优先于开舵，称破扫胡。自己摸第三张小8必须先扫；暗组自摸第四张必须先扫穿，不能拆扫凑678。只有原来是明碰三张时，第四张才属开舵，可在合法胡牌时免开舵。</li>
         <li><strong>各家已出牌：</strong>每家牌区下方单独列出该家本局打出的所有牌，按出牌顺序排列。被吃、碰、开舵或胡取走的牌仍保留记录，以虚线和淡色标记；移到牌上可查看由谁取走。这是出牌记录，虚线牌不计入桌面剩余弃牌。</li>
         <li><strong>出牌位置与动画：</strong>当前出牌与待处理摸牌显示在对应玩家自家，桌面中间只显示回合状态。吃、碰、开舵或接炮时，来牌从出牌者飞入接牌者牌区；自摸吃牌也会移入本家组合区。移动时暂不能重复操作。</li>
         <li><strong>胡牌烟花：</strong>任意一家胡牌后，字牌就位后，仅在胡牌者自己的牌区内播放短暂烟花，并在该区显示胡牌者与胡数；不会铺满全局。特效随牌区滚动、缩放，不挡住操作，点“下一局”立即清理；流局不放烟花。顶部“动画效果”可开启、关闭或跟随系统；跟随系统时尊重“减少动态效果”，只在胡牌者牌区显示简洁提示。</li>
-        <li><strong>胡：</strong>共七组；没有四张组时全部为三张组，有四张组时须含一对将。第一副四张与将抵消张数，第二副起每副多一张。达到起胡数且符合过牌及强制下牌规则时，所有合法胡牌必须胡，包括接炮、接别人刚摸出的公开牌、自摸、起手和强制下牌后成胡；只显示“胡”，不能过、改吃或继续出牌。别人公开来牌的响应顺序是胡 → 开舵 → 碰 → 吃；两家同时可胡时，沿出牌方向靠近出牌者优先。自摸第三、第四张同牌均先判本家胡牌，不能胡才强制下牌；暗起、过扫不能被别人截胡；别人摸出公开牌的破扫胡仍先判胡。</li>
-        <li><strong>胡数：</strong>小碰 1、大碰 3；小暗起/暗刻 3、大暗起/暗刻 6；小暗扫 9、大暗扫 12；小明开舵 6、大明开舵 9；小一二三/二七十 3，对应大字 6，不论在手中还是已吃下都计分；其他顺子、绞牌和将 0。胡牌时手中对子接别人第三张按碰计胡，不能当暗刻；自摸第三张若在合法胡型中成刻，按暗刻计胡，不能胡时才先暗起。例：小123三胡、大壹碰三胡、大拾接别人第三张再计碰三胡，共9胡，不能达到10胡起胡。结算分组保留碰、暗起等类型，明细胡数相加等于总胡数。胡牌取合法分组的最高胡数，不能通过非法四张升级抬高胡数。</li>
-        <li><strong>简化项：</strong>自摸第三、第四张均胡牌优先，不能胡才强制下牌，其他公开摸牌已实现全桌胡、明开舵和别家碰的优先响应，自摸吃须等前面的响应完成；尚未实现醒牌、特殊胡法与完整结算。胡牌的来牌成刻按碰计胡，暗扫与明开舵按上述规则区分。</li>
+        <li><strong>胡：</strong>普通胡牌须共七组；无四张组时均为三张，有四张组时须含一对将。第一副四张与将抵消张数，第二副起每副多一张。先完成强制扫／扫穿，再检查完整牌型与起胡数；公开来牌按胡 → 开舵 → 碰 → 吃响应。两家同时可胡时沿出牌方向近者优先。沿用已确认的“所有合法胡牌均强制胡”设置。</li>
+        <li><strong>胡数：</strong>小碰1、大碰3；小坎／扫3、大坎／扫6；小扫穿9、大扫穿12；小开舵6、大开舵9；小一二三／二七十3、大字对应6，无论在手中还是已吃下均计分；其他顺子、绞牌与将0。过碰同牌成三张为0胡。接别人第三张按碰，自摸第三张先扫按扫计分，不能因来牌来源混算。例：小123三胡、大壹碰三胡、大拾碰三胡，共9胡，不够默认10胡。结算明细之和等于总胡数。</li>
+        <li><strong>简化项：</strong>本次动作与胡息依据黄金岛<a href="https://www.80166.com/guide/rule/byzp.html" target="_blank" rel="noreferrer">八一字牌官方规则</a>核对。三提五坎天胡不在该页所列规则中，本版不加入。暂只显示胡数，不含翻醒、舵数、天胡地胡海底胡加倍及完整输赢结算；起手暗组采用自动归组辅助展示。保留已确认的小字数字牌面、全部强制胡、谁胡谁坐庄和流局保庄。</li>
         <li><strong>电脑：</strong>使用保留对子与相邻牌的基础策略，不查看你的手牌。流局没有输赢积分，暂只显示本局胡数。</li>
       </ul>
       <p>全程无需联网、账号或安装。设置中的起胡数从下一局生效。电脑每次行动采用随机延迟，默认正常速度为 1.2～2.8 秒，可随时切换快慢，立即生效。</p>
     </details>
-    <footer>桂林字牌 · 离线基础版 v0.23　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
+    <footer>桂林字牌 · 离线基础版 v0.24　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
   </main>
   <div id="card-motion-layer" aria-hidden="true"></div>
   <div id="celebration-assets" hidden><canvas id="fireworks" aria-hidden="true" hidden></canvas><div id="win-celebration" aria-hidden="true" hidden></div></div>
@@ -346,6 +346,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     plan.groups.forEach((group, index) => player.melds.push({ type: 'chi', cards: sorted(group), leadCard: card, ...(source === 'draw' ? { source } : {}), ...(index ? { fire: true } : {}) }));
   }
   function meldHu(meld) {
+    if (meld.noHu && ['sao', 'peng'].includes(meld.type)) return 0;
     if (meld.type === 'saochuan') return big(meld.cards[0]) ? 12 : 9;
     if (meld.type === 'kaiduo') return big(meld.cards[0]) ? 9 : 6;
     if (meld.type === 'peng') return big(meld.cards[0]) ? 3 : 1;
@@ -430,11 +431,14 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
   function forcedSelfDraw(player, card) {
     return counts(player.hand)[card] >= 2 || player.melds.some(m => ['sao', 'peng'].includes(m.type) && m.cards[0] === card);
   }
+  function selfSweep(player, card) {
+    return counts(player.hand)[card] >= 2 || player.melds.some(m => m.type === 'sao' && m.cards[0] === card);
+  }
   function winningOnExternalCard(player, card, minimum) {
     // 逐个指定来牌所在组，手中对子接别人第三张按碰计胡，不能冒充暗刻。
     const available = counts(player.hand);
     const candidates = chiOptions(player.hand, card).map(cards => ({ type: 'chi', cards, leadCard: card }));
-    if (available[card] >= 2) candidates.push({ type: 'peng', cards: [card, card, card] });
+    if (available[card] >= 2) candidates.push({ type: 'peng', cards: [card, card, card], ...(Object.hasOwn(player.passedPeng || {}, card) ? { noHu: true } : {}) });
     if (quadCount(player.melds) && available[card]) candidates.push({ type: 'jiang', cards: [card, card] });
     let best = null;
     for (const incoming of candidates) {
@@ -449,12 +453,14 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     return best;
   }
   function winningOnCard(player, card, minimum, source = 'hand', selfDraw = false) {
+    // 黄金岛八一字牌：扫穿／扫 ＞ 胡 ＞ 开舵／碰 ＞ 吃。
+    // 必须先实际锁定扫、扫穿，随后按新的手牌判断胡，不能拆扫凑顺子。
+    if (selfDraw && selfSweep(player, card)) return null;
     const upgrade = quadUpgrade(player, card, source, selfDraw);
-    // 自摸第三、第四张都先判合法胡牌，不能胡时才执行暗起或开扫。
     // 别人摸/打出的牌可以先按普通分组胡，不强迫先升级原来的三个。
     const ordinary = selfDraw ? winningHand([...player.hand, card], player.melds, minimum) : winningOnExternalCard(player, card, minimum);
-    if (!upgrade) return ordinary && selfDraw && forcedSelfDraw(player, card) ? { ...ordinary, skipSao: true } : ordinary;
-    const melds = player.melds.map(m => ({ type: m.type, cards: m.cards.slice() }));
+    if (!upgrade) return ordinary;
+    const melds = player.melds.map(m => ({ ...m, cards: m.cards.slice() }));
     const hand = player.hand.slice();
     if (upgrade.index >= 0) {
       melds[upgrade.index].type = upgrade.type;
@@ -625,20 +631,12 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       this.last = null;
       const from = this.active, order = [from, (from + 1) % 3, (from + 2) % 3], queue = [];
       const guosao = counts(p.hand)[card] === 2 && this.hasPassedPeng(from, card);
-      const selfSao = counts(p.hand)[card] >= 2 || p.melds.some(m => m.type === 'sao' && m.cards[0] === card);
+      const selfSao = selfSweep(p, card);
       const concealed = selfSao && !guosao;
-      const exemptWin = forcedSelfDraw(p, card) ? winningOnCard(p, card, this.minimum, 'draw', true) : null;
-      const publicDraw = !concealed && !exemptWin?.skipSao;
+      const publicDraw = !concealed;
       this.lastDraw.public = publicDraw;
       this.log(p.name + (publicDraw ? '摸出' + label(card) + '（明牌）。' : ('摸了一张牌' + (from === 0 ? '（' + label(card) + '）' : '') + '。')));
       this.drawn = { player: from, card, public: publicDraw };
-      if (exemptWin) {
-        // 保留原手牌和待处理摸牌，只提供自摸胡；结算时才按最终胡型归位。
-        this.pending = { from, card, source: 'draw', origin: 'draw', queue: [{ who: from, type: 'hu', win: exemptWin }], index: 0 };
-        this.phase = 'claim';
-        this.nextClaim();
-        return true;
-      }
       // 暗起、暗扫、过扫都先在本家下牌；过扫虽亮一张，也不能被别家胡。
       if (selfSao) {
         this.resolveDraw();
@@ -679,7 +677,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
         const guosao = this.hasPassedPeng(who, card) && counts(p.hand)[card] === 2;
         this.drawn = null;
         const kind = acceptForced(p, card);
-        if (guosao) p.melds.find(m => m.type === 'sao' && m.cards[0] === card).guosao = true;
+        if (guosao) Object.assign(p.melds.find(m => m.type === 'sao' && m.cards[0] === card), { guosao: true, noHu: true });
         this.changed(this.active);
         if (kind) this.log(p.name + (guosao ? '过扫：' + label(card) + '，亮一张、暗下两张' : { sao: '暗起下牌', saochuan: '暗扫下牌', kaiduo: '明开舵下牌' }[kind]) + '。');
         this.afterForced();
@@ -706,6 +704,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     drawChiOptions() {
       if (this.phase !== 'drawChoice' || !this.drawn) return [];
       const p = this.players[this.active];
+      if (forcedSelfDraw(p, this.drawn.card)) return [];
       return !this.isBlocked(this.active, this.drawn.card) ? chiPlans(p.hand, this.drawn.card) : [];
     }
     keepDraw(option = 0) {
@@ -725,6 +724,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     }
     rejectDraw() {
       if (this.phase !== 'drawChoice' || !this.drawn) return false;
+      if (forcedSelfDraw(this.players[this.active], this.drawn.card)) return false;
       if (this.selfWin()) return false;
       const card = this.drawn.card;
       if (this.drawChiOptions().length) this.passOpportunity(this.active, card, 'chi');
@@ -909,11 +909,11 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       return true;
     }
     finish(winner, win, how) {
-      this.result = { winner, hu: win.hu, groups: win.groups, groupMelds: win.groupMelds, how, ...(win.skipOpen ? { skipOpen: true } : {}), ...(win.skipSao ? { skipSao: true } : {}) };
+      this.result = { winner, hu: win.hu, groups: win.groups, groupMelds: win.groupMelds, how, ...(win.skipOpen ? { skipOpen: true } : {}) };
       this.phase = 'over';
       this.pending = null;
       this.message = NAMES[winner] + (how === '破扫胡' ? '破扫胡' : '胡牌') + ' · ' + win.hu + '胡';
-      this.log(NAMES[winner] + how + (win.skipSao ? '（胡牌优先，免先暗起／过扫）' : win.skipOpen ? '（免开舵／扫穿）' : '') + '，共' + win.hu + '胡。本局结束。');
+      this.log(NAMES[winner] + how + (win.skipOpen ? '（免开舵）' : '') + '，共' + win.hu + '胡。本局结束。');
     }
     // 只执行一步，界面负责节奏；电脑出牌策略只读取自己的手牌。
     stepBot() {
@@ -1449,7 +1449,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
         addButton(area, '胡 · ' + offer.win.hu + '胡', () => act(() => game.respond('hu')), 'hu');
         hint.textContent = source + '，你可以胡牌。';
       }
-      if (game.mustHu()) hint.textContent = offer.win.skipSao ? '自摸已满足胡牌条件，胡牌优先，可免先暗起／过扫直接胡，请点击胡牌。' : offer.win.skipOpen ? '自摸已满足胡牌条件，可免开舵／扫穿直接胡牌，请点击胡。' : source + '，合法能胡必须胡，请点击胡牌。';
+      if (game.mustHu()) hint.textContent = offer.win.skipOpen ? '本次属于明开舵，胡牌优先，可免开舵直接胡；扫和扫穿不能豁免。请点击胡。' : source + '，合法能胡必须胡，请点击胡牌。';
       else if (offer.type !== 'kaiduo') addButton(area, offer.type === 'peng' && chiOptions.length ? '过碰' : '过', () => act(() => game.respond('pass')), 'secondary');
     } else if (game.active === 0 && game.phase === 'draw') {
       addButton(area, game.deck.length ? '摸一张' : '结算流局', () => act(() => game.draw()));
@@ -1458,7 +1458,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       const win = game.selfWin();
       if (win) {
         addButton(area, '胡 · ' + win.hu + '胡', () => act(() => game.hu()), 'hu');
-        hint.textContent = win.skipSao ? '自摸已满足胡牌条件，胡牌优先，可免先暗起／过扫直接胡，请点击胡牌。' : win.skipOpen ? '自摸已满足胡牌条件，可免开舵／扫穿直接胡牌，请点击胡。' : '自摸合法能胡必须胡，请点击胡牌。';
+        hint.textContent = win.skipOpen ? '本次属于明开舵，胡牌优先，可免开舵直接胡；扫和扫穿不能豁免。请点击胡。' : '自摸合法能胡必须胡，请点击胡牌。';
         return;
       }
       const options = game.drawChiOptions();
@@ -1475,7 +1475,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       const forcedWin = game.selfWin();
       if (forcedWin) {
         addButton(area, '胡 · ' + forcedWin.hu + '胡', () => act(() => game.hu()), 'hu');
-        hint.textContent = '当前牌型合法能胡必须胡，请点击胡牌。';
+        hint.textContent = game.lastDraw ? '已完成强制扫／扫穿，按锁定后的牌型合法能胡，请点击胡牌。' : '当前牌型合法能胡必须胡，请点击胡牌。';
         return;
       }
       const card = selectedIndex === null ? undefined : game.players[0].hand[selectedIndex];
@@ -1484,7 +1484,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
       hint.textContent = '点击手牌选择，再点“打出”；也可以双击一张牌直接打出。';
     } else {
       area.append(node('span', 'waiting', '电脑正在行动…'));
-      hint.textContent = '请等待。自摸合法能胡直接确认；不能胡才暗起、过扫或开扫，其余公开来牌按胡 → 开舵 → 碰 → 吃响应。';
+      hint.textContent = '请等待。扫穿／扫 → 胡 → 开舵／碰 → 吃；先完成强制扫牌，再按锁定后的牌型判断胡牌。';
     }
   }
   function renderResult() {
@@ -1494,7 +1494,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     if (game.phase !== 'over') return;
     const r = game.result;
     area.append(node('h2', '', r.winner === null ? '本局流局' : NAMES[r.winner] + (r.how === '破扫胡' ? '破扫胡' : '胡牌') + ' · ' + r.hu + '胡'));
-    area.append(node('p', '', r.winner === null ? (r.reason === 'closed' ? '三家均已封手，无人胡牌。可以重新发牌再来一局。' : '底牌摸完，无人胡牌。可以重新发牌再来一局。') : r.how + (r.skipSao ? '（胡牌优先，免先暗起／过扫）' : r.skipOpen ? '（免开舵／扫穿）' : '') + '。下方展示最终分组；本版只记录本局胡数，不计算醒牌、舵数和特殊加分。'));
+    area.append(node('p', '', r.winner === null ? (r.reason === 'closed' ? '三家均已封手，无人胡牌。可以重新发牌再来一局。' : '底牌摸完，无人胡牌。可以重新发牌再来一局。') : r.how + (r.skipOpen ? '（免开舵）' : '') + '。下方展示最终分组；本版只记录本局胡数，不计算醒牌、舵数和特殊加分。'));
     if (r.winner !== null) {
       const groups = node('div', 'melds');
       game.players[r.winner].melds.forEach(m => groups.append(meldView(m)));
@@ -1552,7 +1552,7 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
     const pengPassed = Array.from({ length: 20 }, (_, c) => c).filter(c => game.hasPassedPeng(0, c));
     const restrictions = [];
     if (blocked.length) restrictions.push('本局不能吃（能吃未吃或自己已打出）：' + blocked.map(label).join('、') + '；手牌变化也不解除，不因此禁止合法胡牌');
-    if (pengPassed.length) restrictions.push('本局不能碰（能碰未碰）：' + pengPassed.map(label).join('、') + '；手牌变化也不解除，不因此禁止合法胡牌。自摸凑第三张且不能胡时按过扫处理，亮一张、暗下两张');
+    if (pengPassed.length) restrictions.push('本局不能碰（能碰未碰）：' + pengPassed.map(label).join('、') + '；手牌变化也不解除。过碰同牌成三张不计胡息；仍可按当前合法牌型胡。自摸第三张先过扫，亮一张、暗下两张，再判胡');
     $('passed-cards').hidden = !restrictions.length;
     $('passed-cards').textContent = restrictions.length ? restrictions.join('。') + '。' : '';
     const hand = $('hand');
