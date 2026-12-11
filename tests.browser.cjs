@@ -443,6 +443,26 @@ async function main() {
         exemptChecks.push(noOpeningYet && privacy && g.result?.winner===from && g.result.skipOpen && g.result.how==='自摸' && finalRoot.querySelectorAll('.meld').length===7 && document.getElementById('result').textContent.includes('免开舵／扫穿') && !g.logs.some(s=>s.includes('暗扫下牌')||s.includes('明开舵下牌')) && (form==='sequence'?own.melds.at(-1).cards.length===3:own.melds.at(-1).cards.length===4));
       }
       if(exemptChecks.length!==8 || !exemptChecks.every(Boolean)) throw new Error('自摸第四张合法胡牌须免先开扫，确认胡前保持原三张，暗摸牌对电脑之外保持隐藏');
+      const thirdChecks=[];
+      for(const from of [0,1]) for(const passed of [false,true]) for(const form of ['triple','pairSequence']) {
+        reset();const own=g.players[from];
+        if(form==='triple') {own.hand=[7,7];own.melds=groups().map(m=>m.cards.includes(7)?{type:'chi',cards:[0,1,2]}:m);}
+        else {own.hand=[7,7,5,6];own.melds=[{type:'saochuan',cards:[14,14,14,14]},...[[0,1,2],[1,6,9],[10,11,12],[11,16,19]].map(cards=>({type:'chi',cards}))];}
+        if(passed) g.passOpportunity(from,7,'peng');
+        const original=JSON.stringify(own), fixed=own.melds.length;
+        g.active=from;g.phase='draw';g.deck=[7];g.draw();refresh();
+        const root=from===0?document.querySelector('.self'):document.getElementById('player-'+from);
+        const pending=g.offer()?.who===from && g.offer()?.type==='hu' && g.offer()?.win.skipSao && JSON.stringify(own)===original && g.drawn.public===false && g.pending.queue.length===1 && !g.respond('pass') && !g.keepDraw() && !g.rejectDraw();
+        const privacy=from===0 || (!!root.querySelector('.player-current .hidden-tile') && !g.logs.some(s=>s.includes('小8')));
+        if(from===0) {
+          const buttons=Array.from(document.querySelectorAll('#actions button'));
+          if(buttons.length!==1 || !buttons[0].textContent.startsWith('胡') || !document.getElementById('hint').textContent.includes('免先暗起／过扫')) throw new Error('自摸第三张能胡必须只提供直接胡入口');
+          buttons[0].click();
+        } else {g.stepBot();refresh();}
+        const finalRoot=from===0?document.querySelector('.self'):document.getElementById('player-'+from);
+        thirdChecks.push(pending && privacy && g.result?.winner===from && g.result.skipSao && own.melds.length===fixed && finalRoot.querySelectorAll('.meld').length===7 && document.getElementById('result').textContent.includes('免先暗起／过扫') && (form==='triple'?g.result.groupMelds.some(m=>m.type==='sao'&&m.cards.join()==='7,7,7'):g.result.groups.some(c=>c.join()==='7,7')&&g.result.groups.some(c=>c.join()==='5,6,7')));
+      }
+      if(thirdChecks.length!==8 || !thirdChecks.every(Boolean)) throw new Error('自摸第三张胡牌优先于暗起和过扫，确认前不得改变原牌型，胡后按合法胡型归位');
       reset();
       const smallTwoHand=[0,1,1,2,2,3,5,6,9,10,11,11,15,15,16,18];
       g.players[0].hand=smallTwoHand.slice(); g.players[0].melds=[{type:'kaiduo', cards:[19,19,19,19]}];
@@ -477,7 +497,9 @@ async function main() {
       const incomingPeng=Array.from(document.querySelectorAll('#result > .melds [data-meld="peng"]')).find(m=>m.querySelectorAll('.tile[data-value="19"]').length===3);
       const huBreakdownMatchesTotal=!!nineHuButton && g.result?.hu===9 && totalLabels.length===7 && totalLabels.reduce((n,x)=>n+x,0)===9 && !!incomingPeng && incomingPeng.querySelector('.meld-label').textContent.includes('3胡');
       reset();g.players[0].hand=nineHuHand.slice();g.players[0].melds=[{type:'peng',cards:[10,10,10]}];g.phase='draw';g.deck=[19];g.draw();refresh();
-      const selfTripletStillSao=g.selfWin()?.hu===12 && document.querySelectorAll('#self-melds [data-meld="sao"] .tile[data-value="19"]').length===3 && Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent==='胡 · 12胡');
+      const selfThirdPending=g.offer()?.win.hu===12 && g.offer()?.win.skipSao && g.players[0].melds.length===1;
+      Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent==='胡 · 12胡')?.click();
+      const selfTripletStillSao=selfThirdPending && g.result?.hu===12 && document.querySelectorAll('#hand [data-winning-group][data-meld="sao"] .tile[data-value="19"]').length===3;
       reset();
       const threeFixture=(winner=0) => {
         g.players[winner].hand=[2,2,12,12,18,17,16];
@@ -500,7 +522,7 @@ async function main() {
       if(document.documentElement.scrollWidth>window.innerWidth) throw new Error('胡牌后大牌分组不能溢出窄窗口');
       reset();threeFixture();g.phase='draw';g.deck=[2];g.draw();refresh();
       Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent.startsWith('胡'))?.click();
-      const selfDrawGroupsPlaced=g.result?.winner===0 && document.querySelectorAll('.self .meld').length===7 && document.querySelectorAll('#self-melds [data-meld="sao"] .tile[data-value="2"]').length===3 && document.querySelectorAll('#hand [data-winning-group][data-meld="jiang"]').length===1 && document.querySelectorAll('#hand .tile').length===5;
+      const selfDrawGroupsPlaced=g.result?.winner===0 && g.result.skipSao && document.querySelectorAll('.self .meld').length===7 && document.querySelectorAll('#hand [data-winning-group][data-meld="sao"] .tile[data-value="2"]').length===3 && document.querySelectorAll('#hand [data-winning-group][data-meld="jiang"]').length===1 && document.querySelectorAll('#hand .tile').length===8;
       reset();threeFixture(1);g.players[0].hand=[2,9];g.discard(2);g.respond('hu');refresh();
       const computerGroupsPlaced=g.result?.winner===1 && document.querySelectorAll('#player-1 .meld').length===7 && document.querySelectorAll('#player-1 [data-winning-group][data-meld="peng"] .tile[data-value="2"]').length===3 && !document.querySelector('#hand.winning-hand');
       reset(); refresh();

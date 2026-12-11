@@ -194,11 +194,10 @@
   }
   function winningOnCard(player, card, minimum, source = 'hand', selfDraw = false) {
     const upgrade = quadUpgrade(player, card, source, selfDraw);
-    // 自摸第三张仍先暗起；自摸第四张若可合法胡牌，可免做开舵/扫穿动作。
-    if (selfDraw && forcedSelfDraw(player, card) && (!upgrade || source !== 'draw')) return null;
+    // 自摸第三、第四张都先判合法胡牌，不能胡时才执行暗起或开扫。
     // 别人摸/打出的牌可以先按普通分组胡，不强迫先升级原来的三个。
     const ordinary = selfDraw ? winningHand([...player.hand, card], player.melds, minimum) : winningOnExternalCard(player, card, minimum);
-    if (!upgrade) return ordinary;
+    if (!upgrade) return ordinary && selfDraw && forcedSelfDraw(player, card) ? { ...ordinary, skipSao: true } : ordinary;
     const melds = player.melds.map(m => ({ type: m.type, cards: m.cards.slice() }));
     const hand = player.hand.slice();
     if (upgrade.index >= 0) {
@@ -373,13 +372,13 @@
       const guosao = counts(p.hand)[card] === 2 && this.hasPassedPeng(from, card);
       const selfSao = counts(p.hand)[card] >= 2 || p.melds.some(m => m.type === 'sao' && m.cards[0] === card);
       const concealed = selfSao && !guosao;
-      const publicDraw = !concealed;
+      const exemptWin = forcedSelfDraw(p, card) ? winningOnCard(p, card, this.minimum, 'draw', true) : null;
+      const publicDraw = !concealed && !exemptWin?.skipSao;
       this.lastDraw.public = publicDraw;
       this.log(p.name + (publicDraw ? '摸出' + label(card) + '（明牌）。' : ('摸了一张牌' + (from === 0 ? '（' + label(card) + '）' : '') + '。')));
       this.drawn = { player: from, card, public: publicDraw };
-      const exemptWin = quadUpgrade(p, card, 'draw', true) ? winningOnCard(p, card, this.minimum, 'draw', true) : null;
       if (exemptWin) {
-        // 先保留原三张和待处理摸牌，只提供自摸胡；结算时才按最终胡型归位。
+        // 保留原手牌和待处理摸牌，只提供自摸胡；结算时才按最终胡型归位。
         this.pending = { from, card, source: 'draw', origin: 'draw', queue: [{ who: from, type: 'hu', win: exemptWin }], index: 0 };
         this.phase = 'claim';
         this.nextClaim();
@@ -654,11 +653,11 @@
       return true;
     }
     finish(winner, win, how) {
-      this.result = { winner, hu: win.hu, groups: win.groups, groupMelds: win.groupMelds, how, ...(win.skipOpen ? { skipOpen: true } : {}) };
+      this.result = { winner, hu: win.hu, groups: win.groups, groupMelds: win.groupMelds, how, ...(win.skipOpen ? { skipOpen: true } : {}), ...(win.skipSao ? { skipSao: true } : {}) };
       this.phase = 'over';
       this.pending = null;
       this.message = NAMES[winner] + (how === '破扫胡' ? '破扫胡' : '胡牌') + ' · ' + win.hu + '胡';
-      this.log(NAMES[winner] + how + (win.skipOpen ? '（免开舵／扫穿）' : '') + '，共' + win.hu + '胡。本局结束。');
+      this.log(NAMES[winner] + how + (win.skipSao ? '（胡牌优先，免先暗起／过扫）' : win.skipOpen ? '（免开舵／扫穿）' : '') + '，共' + win.hu + '胡。本局结束。');
     }
     // 只执行一步，界面负责节奏；电脑出牌策略只读取自己的手牌。
     stepBot() {

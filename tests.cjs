@@ -75,7 +75,7 @@ test('截图大拾接炮只有9胡：小123三胡、大壹碰三胡、大拾碰�
   assert.equal(g.offer().type,'peng','胡数不足只能提示合法的碰，不能弹出强制胡');
   assert.equal(g.respond('hu'),false);
 });
-test('别人第三张成刻按碰计胡，自摸第三张先暗起按扫计胡，大小字及来牌来源均区分', () => {
+test('别人第三张成刻按碰计胡，自摸第三张直接胡按暗刻计胡，大小字及来牌来源均区分', () => {
   const fixed = [[0,1,2],[3,4,5],[6,7,8],[10,11,12],[13,14,15],[16,17,18]].map(cards=>meld(cards));
   const base = fixed.reduce((n,m)=>n+meldHu(m),0);
   for (const card of [9,19]) {
@@ -88,8 +88,12 @@ test('别人第三张成刻按碰计胡，自摸第三张先暗起按扫计胡�
     const g=scenario(); g.minimum=0;
     g.players[0].hand=p.hand.slice(); g.players[0].melds=fixed.map(m=>meld(m.cards.slice()));
     g.phase='draw'; g.deck=[card]; g.draw();
-    assert.equal(g.players[0].melds.at(-1).type,'sao');
-    assert.equal(g.selfWin().hu,base+(card<10?3:6));
+    assert.equal(g.players[0].melds.length,6,'确认胡前不先暗起下牌');
+    assert.equal(g.offer().type,'hu');
+    assert.equal(g.offer().win.hu,base+(card<10?3:6));
+    assert.equal(g.offer().win.skipSao,true);
+    g.respond('hu');
+    assert.equal(g.result.groupMelds[0].type,'sao');
   }
 });
 test('一二三、二七十在手中、吃下、自摸或接牌胡时计分一致，小字3胡大字6胡', () => {
@@ -1228,16 +1232,25 @@ test('本家第四张免开扫胡不会交给别家先胡，明碰公开牌与�
 function waitingWithTwoEights() {
   return { hand: [7, 7, 5, 6], melds: [meld([14, 14, 14, 14], 'saochuan'), ...fiveScoringGroups().slice(0, 4)] };
 }
-test('两个小8加小6小7：自己摸小8须先暗起，不能拆第三张去凑678加一对8', () => {
+test('两个小8加小6小7：自摸第三张合法可按678加一对8直接胡，确认前不先暗起', () => {
   const g = scenario(), ready = waitingWithTwoEights();
   Object.assign(g.players[0], ready);
   assert.ok(winningHand([...ready.hand, 7], ready.melds, 10));
+  const before=JSON.stringify(g.players[0]);
   g.phase = 'draw'; g.deck = [7];
   g.draw();
-  assert.equal(g.offer(), null);
-  assert.equal(g.selfWin(), null);
-  assert.deepEqual(g.players[0].hand, [5, 6]);
-  assert.deepEqual(g.players[0].melds.at(-1), meld([7, 7, 7], 'sao'));
+  assert.equal(g.offer().type,'hu');
+  assert.equal(g.offer().who,0);
+  assert.equal(g.offer().win.skipSao,true);
+  assert.equal(JSON.stringify(g.players[0]),before);
+  assert.equal(g.respond('pass'),false);
+  assert.equal(g.keepDraw(),false);
+  assert.equal(g.rejectDraw(),false);
+  assert.equal(g.respond('hu'),true);
+  assert.equal(g.result.how,'自摸');
+  assert.equal(g.result.skipSao,true);
+  assert.ok(g.result.groups.some(cards=>cards.join()==='5,6,7'));
+  assert.ok(g.result.groups.some(cards=>cards.join()==='7,7'));
 });
 test('两个小8加小6小7：别人摸小8仍可先按678加一对8胡', () => {
   const g = scenario(), ready = waitingWithTwoEights();
@@ -1251,6 +1264,59 @@ test('两个小8加小6小7：别人摸小8仍可先按678加一对8胡', () => 
   assert.ok(g.offer().win.groups.some(cards => cards.join() === '7,7'));
   g.respond('hu');
   assert.equal(g.result.winner, 1);
+});
+test('三家自摸第三张均胡牌优先，过碰、禁吃不拦胡，确认前不暗起或过扫且暗牌不泄露', () => {
+  for(const from of [0,1,2]) for(const card of [7,17]) for(const passed of [false,true]) {
+    const g=scenario(), own=g.players[from], other=g.players[(from+1)%3];
+    own.hand=[card,card];own.melds=sixGroups().map(m=>m.cards.includes(card)?meld([0,1,2]):m);
+    own.discardHistory=[{card,source:'hand',claimed:true}];
+    if(passed) g.passOpportunity(from,card,'peng');
+    other.hand=[card-2,card-1];other.melds=sixGroups().map(m=>m.cards.includes(card)?meld([0,1,2]):m);
+    assert.ok(winningOnCard(other,card,10,'draw'));
+    const before=JSON.stringify(own), beforeOther=JSON.stringify(other), fixed=own.melds.length;
+    g.active=from;g.phase='draw';g.deck=[card];g.draw();
+    assert.equal(g.offer().who,from);
+    assert.equal(g.offer().win.skipSao,true);
+    assert.equal(g.pending.queue.length,1);
+    assert.equal(JSON.stringify(own),before);
+    assert.equal(g.drawn.public,false,'免先过扫时，也不在确认胡前亮过扫牌');
+    assert.equal(g.respond('pass'),false);
+    assert.equal(g.keepDraw(),false);
+    assert.equal(g.rejectDraw(),false);
+    if(from!==0) assert.equal(g.logs.some(s=>s.includes(card===7?'小8':'大捌')),false);
+    g.respond('hu');
+    assert.equal(g.result.winner,from);
+    assert.equal(g.result.skipSao,true);
+    assert.equal(own.melds.length,fixed,'不能先暗起后再重复展示胡牌分组');
+    assert.equal(physicalSize(own),waitingSize(own)+1);
+    assert.equal([...own.melds,...g.result.groupMelds].reduce((n,m)=>n+meldHu(m),0),g.result.hu);
+    assert.equal(JSON.stringify(other),beforeOther);
+  }
+});
+test('第三张不能合法胡或胡数不足仍自动暗起、过扫，不能放弃或改吃', () => {
+  const zero=[[2,3,4],[3,4,5],[0,0,10],[13,14,15],[11,12,13],[1,11,11]].map(cards=>meld(cards));
+  for(const card of [7,17]) for(const passed of [false,true]) {
+    const g=scenario();g.players[0].hand=[card,card];g.players[0].melds=zero.map(m=>meld(m.cards.slice()));
+    if(passed) g.passOpportunity(0,card,'peng');
+    g.phase='draw';g.deck=[card];g.draw();
+    assert.equal(g.offer(),null);
+    const m=g.players[0].melds.at(-1);
+    assert.equal(m.type,'sao');assert.deepEqual(m.cards,[card,card,card]);
+    assert.equal(!!m.guosao,passed);
+    assert.equal(g.lastDraw.public,passed);
+    assert.equal(g.respond('pass'),false);
+    assert.equal(g.keepDraw(),false);
+    assert.equal(g.rejectDraw(),false);
+  }
+});
+test('自摸选择阶段第三张直接胡保留顺子和将牌分组，不强制凑成暗起', () => {
+  const g=scenario();Object.assign(g.players[0],waitingWithTwoEights());
+  g.phase='drawChoice';g.drawn={player:0,card:7,public:false};g.lastDraw={player:0,card:7,public:false};
+  assert.equal(g.selfWin().skipSao,true);
+  assert.equal(g.hu(),true);
+  assert.equal(g.result.skipSao,true);
+  assert.ok(g.result.groups.some(c=>c.join()==='5,6,7'));
+  assert.ok(g.result.groups.some(c=>c.join()==='7,7'));
 });
 test('自己手有两个小8，别人摸出小8必须是明牌，不能暗起到任何人的两个里', () => {
   const g = scenario();
@@ -1324,7 +1390,7 @@ test('自摸大玖或小8暗起、暗扫、过扫优先，其他家即使牌型�
     }
   }
 });
-test('先暗起下牌后本家合法成胡仍须胡，其他家不能抢走暗摸牌', () => {
+test('自摸第三张合法成胡直接确认，不先暗起，其他家不能抢走暗摸牌', () => {
   const g = scenario();
   g.players[0].hand = [18, 18];
   g.players[0].melds = sixGroups().map(m => m.cards.includes(18) ? meld([0, 1, 2]) : m);
@@ -1333,10 +1399,11 @@ test('先暗起下牌后本家合法成胡仍须胡，其他家不能抢走暗�
   g.phase = 'draw'; g.deck = [18];
   g.draw();
   assert.equal(g.active, 0);
-  assert.equal(g.players[0].melds.at(-1).type, 'sao');
+  assert.equal(g.players[0].melds.length,6);
+  assert.equal(g.offer().win.skipSao,true);
   assert.equal(g.mustHu(), true);
   assert.equal(g.discard(18), false);
-  assert.equal(g.hu(), true);
+  assert.equal(g.respond('hu'), true);
   assert.equal(g.result.winner, 0);
   assert.equal(g.result.how, '自摸');
 });
