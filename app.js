@@ -60,6 +60,17 @@
     el.dataset.winningGroup = index;
     return el;
   }
+  function revealedHandView(player, who) {
+    const area = node('section', 'revealed-hand');
+    area.dataset.revealedHand = who;
+    area.setAttribute('aria-label', player.name + '的最终手牌');
+    area.append(node('div', 'discard-title', '剩余手牌 · ' + player.hand.length + ' 张'));
+    const cards = node('div', 'discard-cards mini');
+    player.hand.forEach(c => cards.append(tile(c)));
+    if (!player.hand.length) cards.append(node('span', 'empty', '无剩余手牌'));
+    area.append(cards);
+    return area;
+  }
   function discardView(player, who) {
     const area = node('section', 'player-discards');
     area.dataset.discardsFor = who;
@@ -388,7 +399,7 @@
     } else if (game.phase === 'over') {
       const nextDealer = game.result.winner ?? game.dealer;
       addButton(area, '下一局 · ' + NAMES[nextDealer] + '坐庄', () => start(nextDealer));
-      hint.textContent = game.result.winner === null ? '本局已结束，电脑的手牌已公开，可在下方查看。' : '本局已结束，胡牌者的牌已按最终组合归位，电脑手牌已公开。';
+      hint.textContent = game.result.winner === null ? '本局已结束，三家的手牌和暗组已在各自牌区明示，可直接复盘。' : '本局已结束，胡牌者按最终组合归位；三家的手牌和暗组均已在各自牌区明示，可直接复盘。';
     } else if (offer && offer.who === 0) {
       const source = NAMES[game.pending.from] + (game.pending.origin === 'draw' ? '刚摸出' : (game.pending.source === 'draw' ? '摸牌直接打出' : '从手牌打出')) + label(game.pending.card);
       const chiOptions = game.claimChiOptions();
@@ -499,7 +510,9 @@
       const groups = node('div', 'melds');
       p.melds.forEach((m, index) => groups.append(meldView(m, ['sao', 'saochuan'].includes(m.type) && !finished, index)));
       if (finalGroups) finalGroups.forEach((m, index) => groups.append(winningGroupView(m, index)));
-      el.replaceChildren(title, groups, currentView(i), discardView(p, i));
+      el.replaceChildren(title, groups);
+      if (finished && !finalGroups) el.append(revealedHandView(p, i));
+      el.append(currentView(i), discardView(p, i));
     }
     $('deck-count').textContent = game.deck.length;
     $('dealer-label').textContent = NAMES[game.dealer] + '坐庄';

@@ -149,6 +149,8 @@ footer { font-size: 10px; color: #969e8e; text-align: center; padding-top: 20px;
 .reveal { margin-top: 14px; }
 .reveal h3 { font-size: 12px; font-weight: 500; margin: 0 0 6px; }
 .reveal .discard-cards { margin-top: 8px; }
+.revealed-hand { margin-top: 12px; padding-top: 9px; border-top: 1px solid #ffffff22; }
+.revealed-hand .empty { color: #c8d6c1; padding: 0; }
 [hidden] { display: none !important; }
 @media (max-width: 800px) {
   .header { align-items: start; flex-direction: column; gap: 13px; }

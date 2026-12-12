@@ -708,9 +708,51 @@ async function main() {
     })()`);
     assert.equal(lastCardChecks.ordinaryLastCardDraw,true);
     console.log('末张直接流庄界面验证通过',lastCardChecks);
+    const revealedPlayers = await evaluate(`(() => {
+      document.getElementById('motion').value='off';
+      const sorted=cards=>cards.slice().sort((a,b)=>a-b).join();
+      const values=selector=>Array.from(document.querySelectorAll(selector)).map(el=>Number(el.dataset.value));
+      const results=[];
+      for(const winner of [0,1,2]) {
+        const g=window.zipaiTestGame,source=(winner+2)%3;
+        g.players.forEach((p,i)=>{p.hand=[3,8,12,17];p.melds=[{type:'sao',cards:[4,4,4]},{type:'saochuan',cards:[16,16,16,16]},{type:'sao',cards:[13,13,13],guosao:true,noHu:true}];p.discards=[];p.discardHistory=[];p.passedChi={};p.passedPeng={};p.closed=false;g.changed(i);});
+        Object.assign(g,{active:source,phase:'discard',pending:null,drawn:null,last:null,lastDraw:null,result:null,logs:[],minimum:10});
+        g.players[winner].hand=[1,2];
+        g.players[winner].melds=[[3,4,5],[6,7,8],[10,11,12],[13,14,15],[16,17,18],[9,9,9]].map((cards,i)=>({cards,type:i===5?'sao':'chi'}));
+        g.players[source].hand=[0];
+        if(!g.discard(0)||g.offer()?.who!==winner||!g.respond('hu'))throw new Error('复盘场景须通过正常接炮胡结束');
+        const before=JSON.stringify({players:g.players,result:g.result});
+        document.getElementById('sort-size').click();
+        if(document.querySelector('.table .hidden-tile'))throw new Error('胡牌后各家坎、扫、过扫和扫穿必须全部明示');
+        for(const i of [0,1,2]) {
+          const p=g.players[i],prefix=i===0?'.self':'#player-'+i;
+          if(i===winner) {
+            if(document.querySelectorAll(prefix+' .meld').length!==7)throw new Error('赢家仍须保留最终七组');
+          } else if(i===0) {
+            if(sorted(values('#hand .tile'))!==sorted(p.hand))throw new Error('电脑胡牌时本家剩余手牌也须可见');
+          } else {
+            const area=document.querySelector(prefix+' [data-revealed-hand="'+i+'"]');
+            if(!area||sorted(values(prefix+' .revealed-hand .tile'))!==sorted(p.hand))throw new Error('未胡的电脑剩余手牌须在其自家准确展示');
+            if(!p.hand.length&&!area.textContent.includes('无剩余手牌'))throw new Error('零手牌也应有明确提示');
+          }
+          const fixed=i===0?'#self-melds .tile':prefix+' .meld:not([data-winning-group]) .tile';
+          if(sorted(values(fixed))!==sorted(p.melds.flatMap(m=>m.cards)))throw new Error('各家固定暗组必须完整翻开，不能丢牌或重复牌');
+        }
+        if(JSON.stringify({players:g.players,result:g.result})!==before)throw new Error('复盘公开只能改变显示，不得改变手牌或胡牌结算');
+        if(document.documentElement.scrollWidth>window.innerWidth)throw new Error('复盘明牌在窄窗口不应横向溢出');
+        document.querySelector('#actions button').click();
+        if(document.querySelector('.revealed-hand'))throw new Error('新一局必须移除上局公开手牌');
+        const next=window.zipaiTestGame;
+        for(const i of [1,2])for(const m of document.querySelectorAll('#player-'+i+' .meld[data-meld="sao"],#player-'+i+' .meld[data-meld="saochuan"]'))if(m.querySelectorAll('.hidden-tile').length!==m.querySelectorAll('.tile').length)throw new Error('新局电脑暗组必须恢复隐藏');
+        if(next.dealer!==winner)throw new Error('复盘后下一局仍由胡牌者坐庄');
+        results.push(winner);
+      }
+      return results;
+    })()`);
+    assert.deepEqual(revealedPlayers,[0,1,2],'三家任意一家胡牌后都应在各自牌区完整公开并在下一局恢复隐藏');
     assert.deepEqual(external, [], '本地页面不应发起网络请求');
     assert.deepEqual(errors, [], '浏览器运行不应抛出异常');
-    console.log(JSON.stringify({ passed: true, testSeed, initial, ordinaryDrawFaceUp:true, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, localCelebration, celebrationScrollAndResize:true, rejectedDraws: drawnDiscards, manualRejects: rejected, automaticDrawChecks, lastCardChecks, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, nextDealers, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
+    console.log(JSON.stringify({ passed: true, testSeed, initial, ordinaryDrawFaceUp:true, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, localCelebration, celebrationScrollAndResize:true, rejectedDraws: drawnDiscards, manualRejects: rejected, automaticDrawChecks, lastCardChecks, revealedPlayers, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, nextDealers, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
     await send('Browser.close').catch(() => {});
   } finally {
     clearTimeout(timeout);
