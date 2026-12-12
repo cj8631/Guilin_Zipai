@@ -397,6 +397,16 @@
         const upgrade = quadUpgrade(this.players[who], card, 'draw');
         if (upgrade) queue.push({ who, type: 'kaiduo', meld: upgrade.index });
       }
+      // 海底普通牌无胡、无强制下牌时直接流庄，不再吃碰后另打手牌。
+      // 留在drawn中展示和统计这张底牌，不能凭空记成弃牌或改变原手牌。
+      if (!this.deck.length && !queue.length && !forcedSelfDraw(p, card)) {
+        this.phase = 'over';
+        this.pending = null;
+        this.result = { winner: null, reason: 'last-card' };
+        this.message = '流庄 · 最后一张底牌无人胡';
+        this.log('最后一张底牌无人可胡，且无需扫、扫穿或开舵，本局直接流庄，不再吃碰或出牌。');
+        return true;
+      }
       // 别家的碰牌优先于摸牌者自摸吃，不能等摸牌者先决定去留。
       for (const who of order.slice(1)) {
         if (!this.players[who].closed && !this.isBlocked(who, card, 'peng') && this.players[who].hand.length > 2 && counts(this.players[who].hand)[card] === 2) queue.push({ who, type: 'peng' });

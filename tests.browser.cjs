@@ -341,19 +341,19 @@ async function main() {
       const refresh = () => document.getElementById('sort-size').click();
       reset();
       g.players[0].hand=[0,2,8,12]; g.players[1].hand=[1,18]; g.active=1; g.discard(1);
-      g.phase='draw'; g.active=0; g.deck=[1]; g.draw(); refresh();
+      g.phase='draw'; g.active=0; g.deck = [0, 1]; g.draw(); refresh();
       const canEatAfterDownstreamDiscard = !g.isBlocked(0,1,'hu') && Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌')) && !document.getElementById('passed-cards').textContent.includes('暂不能胡');
       const beforeSort=document.getElementById('passed-cards').textContent;
       document.getElementById('sort-groups').click();
       const sortPreserves = document.getElementById('passed-cards').textContent===beforeSort;
-      g.rejectDraw(); g.phase='draw'; g.active=0; g.deck=[1]; g.draw(); refresh();
+      g.rejectDraw(); g.phase='draw'; g.active=0; g.deck = [0, 1]; g.draw(); refresh();
       const realChiPass = document.getElementById('hint').textContent.includes('本局不能再吃') && !Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌'));
       g.rejectDraw(); g.phase='discard'; g.active=0; g.discard(8);
-      g.phase='draw'; g.active=0; g.deck=[1]; g.draw(); refresh();
+      g.phase='draw'; g.active=0; g.deck = [0, 1]; g.draw(); refresh();
       const chiBanSurvivesChange=Zipai.chiPlans(g.players[0].hand,1).length>0 && document.getElementById('hint').textContent.includes('手牌变化也不解除') && !Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌'));
       reset();
       g.players[1].hand=[7,7,0,1,12]; g.players[2].hand=[7,19]; g.active=2; g.discard(7); g.respond('pass');
-      g.phase='draw'; g.active=1; g.deck=[7]; g.draw(); g.phase='discard'; g.active=0; refresh();
+      g.phase='draw'; g.active=1; g.deck = [0, 7]; g.draw(); g.phase='discard'; g.active=0; refresh();
       const meld = document.querySelector('#player-1 [data-guosao="true"]');
       const opponentGuosao = !!meld && meld.textContent.includes('过扫') && meld.querySelectorAll('.hidden-tile').length===2 && meld.querySelectorAll('.tile[data-value="7"]').length===1 && !meld.querySelector('.hidden-tile[data-value]');
       const ownMeld = g.players[1].melds.pop(); g.players[0].melds.push(ownMeld); refresh();
@@ -368,20 +368,20 @@ async function main() {
       const onlyHu = () => { const buttons=Array.from(document.querySelectorAll('#actions button')); return buttons.length===1 && buttons[0].textContent.startsWith('胡') && document.getElementById('hint').textContent.includes('必须胡'); };
       reset(); g.players[0].hand=[1,2]; g.players[0].melds=groups(); g.players[1].hand=[0,18]; g.active=1; g.discard(0); refresh();
       const forceDiscardHu = onlyHu() && !g.respond('pass');
-      reset(); g.players[0].hand=[1,2]; g.players[0].melds=groups(); g.phase='draw'; g.deck=[0]; g.draw(); refresh();
+      reset(); g.players[0].hand=[1,2]; g.players[0].melds=groups(); g.phase='draw'; g.deck = [0, 0]; g.draw(); refresh();
       const forceSelfHu = onlyHu() && !g.respond('pass') && !g.rejectDraw();
       reset(); g.players[0].hand=[0,1,2]; g.players[0].melds=groups(); refresh();
       const forceInitialHu = onlyHu() && !g.discard(0);
       reset();
       g.players[2].hand=[9,19,5]; g.players[0].hand=[19,19,2,3];
-      g.active=2; g.phase='draw'; g.deck=[19]; g.draw(); refresh();
+      g.active=2; g.phase='draw'; g.deck = [0, 19]; g.draw(); refresh();
       const pengButton = Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent==='碰 大拾');
       const pengBeforeDrawChi = !!pengButton && document.getElementById('hint').textContent.includes('碰牌优先于吃牌') && !g.keepDraw() && !g.rejectDraw() && !!document.querySelector('#player-2 .player-current .tile[data-value="19"]');
       pengButton?.click();
       const pengTakesFreshDraw = document.querySelectorAll('#self-melds [data-meld="peng"] .tile[data-value="19"]').length===3 && !g.drawn && g.active===0 && g.players[2].discardHistory.length===0 && g.players[2].melds.length===0;
       reset();
       g.players[0].hand=[9,19,5]; g.players[1].hand=[19,19,2,3];
-      g.phase='draw'; g.deck=[19]; g.draw(); refresh();
+      g.phase='draw'; g.deck = [0, 19]; g.draw(); refresh();
       const noChiBeforePengPass = !Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌'));
       g.respond('pass'); refresh();
       const selfChiAfterPengPass = noChiBeforePengPass && Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌'));
@@ -390,7 +390,7 @@ async function main() {
         g.players[0].hand=[4,7,8,9,12,13,14,14,16,17,19];
         g.players[0].melds=[{type:'chi',cards:[0,1,2]},{type:'chi',cards:[0,1,2],fire:true},{type:'peng',cards:[15,15,15]}];
         g.players[2].hand=[13,15,7,8];g.players[2].discards=[8];g.players[2].discardHistory=[{card:8,source:'hand',claimed:false}];
-        g.active=2;g.phase='draw';g.deck=[14];
+        g.active=2;g.phase='draw';g.deck = [0, 14];
       };
       freshFiveFixture();g.draw();refresh();
       const fiveChiButtons=Array.from(document.querySelectorAll('#actions button')).filter(b=>b.textContent.startsWith('吃 '));
@@ -415,7 +415,7 @@ async function main() {
         if (kind==='saochuan') own.melds=[{type:'sao',cards:[18,18,18]}];
         else own.hand.push(18,18);
         if (kind==='guosao') g.passOpportunity(from,18,'peng');
-        g.active=from; g.phase='draw'; g.deck=[18]; g.draw(); refresh();
+        g.active=from; g.phase='draw'; g.deck = [0, 18]; g.draw(); refresh();
         const root=from===0?document.getElementById('self-melds'):document.getElementById('player-'+from);
         const m=root.querySelector('[data-meld="'+(kind==='saochuan'?'saochuan':'sao')+'"]');
         const visibility=!!m && m.querySelectorAll('.tile').length===(kind==='saochuan'?4:3) && m.querySelectorAll('.hidden-tile').length===(from===0?0:(kind==='guosao'?2:(kind==='saochuan'?4:3)));
@@ -429,7 +429,7 @@ async function main() {
         reset();const own=g.players[from];own.hand=form==='sequence'?[5,6]:[13,13];
         own.melds=[[0,1,2],[1,6,9],[10,11,12],[11,16,19],[13,14,15]].map(cards=>({type:'chi',cards}));
         own.melds.push({type,cards:[7,7,7]});const original=JSON.stringify(own);
-        g.active=from;g.phase='draw';g.deck=[7];g.draw();refresh();
+        g.active=from;g.phase='draw';g.deck = [0, 7];g.draw();refresh();
         const root=from===0?document.querySelector('.self'):document.getElementById('player-'+from);
         const hu=Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent.startsWith('胡'));
         if(type==='peng') {
@@ -454,7 +454,7 @@ async function main() {
         if(form==='triple'){own.hand=[7,7];own.melds=groups().map(m=>m.cards.includes(7)?{type:'chi',cards:[0,1,2]}:m);}
         else{own.hand=[7,7,5,6];own.melds=[{type:'saochuan',cards:[14,14,14,14]},...[[0,1,2],[1,6,9],[10,11,12],[11,16,19]].map(cards=>({type:'chi',cards}))];}
         if(passed)g.passOpportunity(from,7,'peng');const fixed=own.melds.length;
-        g.active=from;g.phase='draw';g.deck=[7];g.draw();refresh();
+        g.active=from;g.phase='draw';g.deck = [0, 7];g.draw();refresh();
         const root=from===0?document.querySelector('.self'):document.getElementById('player-'+from),last=own.melds.at(-1);
         const display=root.querySelector('[data-meld="sao"]'+(passed?'[data-guosao="true"]':''));
         const locked=!g.offer() && !g.drawn && own.melds.length===fixed+1 && last.type==='sao' && last.cards.join()==='7,7,7' && !!last.guosao===passed;
@@ -480,7 +480,7 @@ async function main() {
       const smallTwoWithTwoFires=pengAndChiTogether && JSON.stringify(groupsAfterChi)==='[[1,2,3],[1,0,2],[1,6,9]]' && g.players[0].hand.length===8 && document.querySelectorAll('#self-melds [data-fire="true"]').length===2 && g.hasPassedPeng(0,1);
       reset();
       g.players[0].hand=smallTwoHand.slice(); g.players[0].melds=[{type:'kaiduo',cards:[19,19,19,19]}];
-      g.phase='draw'; g.deck=[1]; g.draw(); refresh();
+      g.phase='draw'; g.deck = [0, 1]; g.draw(); refresh();
       const selfSmallTwoMustSao=document.querySelectorAll('#self-melds [data-meld="sao"] .tile[data-value="1"]').length===3 && !Array.from(document.querySelectorAll('#actions button')).some(b=>/^吃/.test(b.textContent)) && !g.keepDraw();
       reset();
       g.players[0].hand=[0,1,2,8,18,19];
@@ -501,7 +501,7 @@ async function main() {
       const totalLabels=Array.from(document.querySelectorAll('#result > .melds .meld-label')).map(el=>Number(el.textContent.match(/([0-9]+)胡/)?.[1]));
       const incomingPeng=Array.from(document.querySelectorAll('#result > .melds [data-meld="peng"]')).find(m=>m.querySelectorAll('.tile[data-value="19"]').length===3);
       const huBreakdownMatchesTotal=!!nineHuButton && g.result?.hu===9 && totalLabels.length===7 && totalLabels.reduce((n,x)=>n+x,0)===9 && !!incomingPeng && incomingPeng.querySelector('.meld-label').textContent.includes('3胡');
-      reset();g.players[0].hand=nineHuHand.slice();g.players[0].melds=[{type:'peng',cards:[10,10,10]}];g.phase='draw';g.deck=[19];g.draw();refresh();
+      reset();g.players[0].hand=nineHuHand.slice();g.players[0].melds=[{type:'peng',cards:[10,10,10]}];g.phase='draw';g.deck = [0, 19];g.draw();refresh();
       const selfThirdPending=!g.offer() && g.selfWin()?.hu===12 && g.players[0].melds.length===2 && g.players[0].melds.at(-1).type==='sao';
       Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent==='胡 · 12胡')?.click();
       const selfTripletStillSao=selfThirdPending && g.result?.hu===12 && document.querySelectorAll('#self-melds [data-meld="sao"] .tile[data-value="19"]').length===3;
@@ -525,7 +525,7 @@ async function main() {
       for(const id of ['sort-size','sort-groups','sort-manual']) document.getElementById(id).click();
       const winningGroupsStayPlaced=JSON.stringify(finalHand())===finalCards && JSON.stringify(g.players[0])===engineBeforeLayout && !document.querySelector('#hand [draggable="true"]');
       if(document.documentElement.scrollWidth>window.innerWidth) throw new Error('胡牌后大牌分组不能溢出窄窗口');
-      reset();threeFixture();g.phase='draw';g.deck=[2];g.draw();refresh();
+      reset();threeFixture();g.phase='draw';g.deck = [0, 2];g.draw();refresh();
       Array.from(document.querySelectorAll('#actions button')).find(b=>b.textContent.startsWith('胡'))?.click();
       const selfDrawGroupsPlaced=g.result?.winner===0 && !g.result.skipSao && document.querySelectorAll('.self .meld').length===7 && document.querySelectorAll('#self-melds [data-meld="sao"] .tile[data-value="2"]').length===3 && document.querySelectorAll('#hand [data-winning-group][data-meld="jiang"]').length===1 && document.querySelectorAll('#hand .tile').length===5;
       reset();threeFixture(1);g.players[0].hand=[2,9];g.discard(2);g.respond('hu');refresh();
@@ -544,7 +544,7 @@ async function main() {
         if(winning){g.players[0].hand=[0,0,4,5,6,11,11];g.changed(0);}
         g.active=2;
         if(source==='hand'){g.phase='discard';g.discard(0);}
-        else {g.players[2].hand.splice(g.players[2].hand.indexOf(0),1);g.phase='draw';g.deck=[0];g.draw();}
+        else {g.players[2].hand.splice(g.players[2].hand.indexOf(0),1);g.phase='draw';g.deck = [0, 0];g.draw();}
         refresh();
         const text=document.getElementById('passed-cards').textContent;
         const permanentHint=text.includes('本局不能碰') && text.includes('手牌变化也不解除') && !text.includes('变化后解除');
@@ -575,7 +575,7 @@ async function main() {
           const source=(winner+2)%3;
           g.players[winner].hand=[1,2];
           g.players[winner].melds=[[3,4,5],[6,7,8],[10,11,12],[13,14,15],[16,17,18],[9,9,9]].map((cards,i)=>({cards,type:i===5?'sao':'chi'}));
-          g.players[source].hand=[0,18];g.phase='discard';g.active=source;g.deck=[19];
+          g.players[source].hand=[0,18];g.phase='discard';g.active=source;g.deck = [0, 19];
           if(!g.discard(0) || g.offer()?.who!==winner || !g.respond('hu')) throw new Error('坐庄测试必须先实际胡牌');
         }
         if(g.phase!=='over' || g.result.winner!==winner) throw new Error('未正确完成坐庄测试本局');
@@ -605,7 +605,7 @@ async function main() {
         g.players.forEach((p,i)=>{p.hand=[];p.melds=[];p.discards=[];p.discardHistory=[];p.passedChi={};p.passedPeng={};p.closed=false;g.changed(i);});
         g.pending=null;g.drawn=null;g.last=null;g.lastDraw=null;g.result=null;g.logs=[];g.minimum=10;
         g.players[0].hand=hand.slice();if(blocked)g.players[0].passedChi[card]=0;
-        g.active=0;g.phase='draw';g.deck=[card];g.draw();return g;
+        g.active=0;g.phase='draw';g.deck = [0, card];g.draw();return g;
       }
       const waitFor=async(predicate,timeout=700)=>{const until=performance.now()+timeout;while(!predicate()&&performance.now()<until)await pause(10);check(predicate(),'摸牌未按时自动打出');};
       // 正常速度确实停留1.2～2.8秒，并实际通过计时器打出而非点击确认。
@@ -631,9 +631,9 @@ async function main() {
       check(g.phase==='drawChoice'&&g.drawn.card===1&&!!document.querySelector('#actions button')&&Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌'))&&g.players[0].discardHistory.length===0,'可吃时须保留吃牌和拒收入口，不得超时打出');
       g=setup([1,2],0);g.players[0].melds=[[3,4,5],[6,7,8],[10,11,12],[13,14,15],[16,17,18],[9,9,9]].map((cards,i)=>({cards,type:i===5?'sao':'chi'}));
       // 重新经过draw，使胡牌从正常的回应流程产生。
-      g.phase='draw';g.drawn=null;g.lastDraw=null;g.deck=[0];g.draw();refresh();await pause(330);
+      g.phase='draw';g.drawn=null;g.lastDraw=null;g.deck = [0, 0];g.draw();refresh();await pause(330);
       check(g.offer()?.type==='hu'&&Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('胡'))&&g.players[0].discardHistory.length===0,'合法可胡必须保留确认，不能自动打出');
-      g=setup([1,1,8],19);g.drawn=null;g.phase='draw';g.active=2;g.deck=[1];g.draw();refresh();await pause(330);
+      g=setup([1,1,8],19);g.drawn=null;g.phase='draw';g.active=2;g.deck = [0, 1];g.draw();refresh();await pause(330);
       check(g.offer()?.who===0&&g.offer()?.type==='peng'&&g.players[2].discardHistory.length===0,'别人摸出的碰牌响应不能被自动打出跳过');
       // 拖动暂停；结束后重新展示一段时间再打出。
       g=setup([0,3,6],19);refresh();
@@ -658,9 +658,59 @@ async function main() {
     })()`);
     assert.equal(automaticDrawChecks.automaticDiscard, true);
     console.log('摸牌停留后自动打出界面验证通过', automaticDrawChecks);
+    const lastCardChecks = await evaluate(`(async () => {
+      const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      const check=(condition,message)=>{if(!condition)throw new Error(message);};
+      document.getElementById('motion').value='off';document.getElementById('speed').value='200';
+      const refresh=()=>document.getElementById('sort-size').click();
+      function reset(from) {
+        const g=window.zipaiTestGame;
+        g.players.forEach((p,i)=>{p.hand=[];p.melds=[];p.discards=[];p.discardHistory=[];p.passedChi={};p.passedPeng={};p.closed=false;g.changed(i);});
+        Object.assign(g,{active:from,phase:'draw',pending:null,drawn:null,last:null,lastDraw:null,result:null,logs:[],minimum:10});
+        return g;
+      }
+      const fixed=()=>[[3,4,5],[6,7,8],[10,11,12],[13,14,15],[16,17,18],[9,9,9]].map((cards,i)=>({cards,type:i===5?'sao':'chi'}));
+      let g;
+      for(const from of [0,1,2]) {
+        g=reset(from);g.dealer=2;
+        g.players[from].hand=[3,4,5,14,15,16,19];
+        g.players[from].melds=[{type:'kaiduo',cards:[10,10,10,10]},{type:'peng',cards:[18,18,18]},{type:'chi',cards:[6,7,8]},{type:'chi',cards:[8,9,9],fire:true}];
+        const other=g.players[(from+1)%3];other.hand=[19,19];other.melds=fixed();
+        check(Zipai.chiPlans(g.players[from].hand,15).length>0,'应复现截图可吃大陆的情形');
+        check(!!Zipai.winningOnCard(other,19,10,'hand'),'吃后再打大拾存在放炮风险');
+        const before=JSON.stringify(g.players);g.deck=[15];g.draw();refresh();
+        const buttons=Array.from(document.querySelectorAll('#actions button'));
+        check(g.phase==='over'&&g.result?.reason==='last-card'&&g.result.winner===null,'末张无人胡且无强制动作应直接流庄');
+        check(buttons.length===1&&buttons[0].textContent==='下一局 · 电脑乙坐庄','流庄后只提供原庄下一局，不能再吃碰或打出');
+        check(document.querySelector('#result h2').textContent==='本局流庄'&&document.getElementById('status').textContent.includes('流庄'),'界面必须明确显示流庄');
+        check(document.getElementById('result').textContent.includes('不再吃碰')&&document.getElementById('result').textContent.includes('原庄家继续坐庄'),'结果须说明直接流庄及保庄');
+        const root=from===0?document.querySelector('.self'):document.getElementById('player-'+from);
+        check(!!root.querySelector('.player-current .tile[data-value="15"]')&&root.querySelector('.player-current').textContent.includes('最后一张 · 已流庄'),'末张牌留在摸牌者自家展示，不再显示等待操作');
+        check(document.getElementById('deck-count').textContent==='0'&&JSON.stringify(g.players)===before,'直接流庄不改变各家手牌、组合或弃牌记录');
+        check(document.getElementById('fireworks').hidden&&document.getElementById('win-celebration').hidden,'流庄不能播放胡牌庆祝');
+      }
+      const stopped=JSON.stringify(g.players);await pause(330);
+      check(JSON.stringify(g.players)===stopped&&g.result.reason==='last-card','流庄后不得遗留自动出牌动作');
+      document.querySelector('#actions button').click();
+      check(window.zipaiTestGame.dealer===2,'直接流庄后下一局应保留原庄');
+      g=reset(1);g.players[1].hand=[3,8];g.players[0].hand=[1,2];g.players[0].melds=fixed();
+      g.deck=[0];g.draw();refresh();await pause(330);
+      check(g.offer()?.who===0&&g.offer()?.type==='hu'&&g.result===null,'末张合法胡牌仍须保留确认，不能流庄');
+      document.querySelector('#actions button.hu').click();check(g.result?.winner===0,'末张能胡时正常结算');
+      g=reset(2);g.players[2].hand=[3,5,8];g.players[0].hand=[17];g.players[0].melds=[{type:'peng',cards:[4,4,4]}];
+      g.deck=[4];g.draw();refresh();
+      check(g.offer()?.who===0&&g.offer()?.type==='kaiduo'&&Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('明开舵')),'末张可开舵不能被流庄截断');
+      document.querySelector('#actions button').click();check(g.players[0].melds[0].cards.length===4,'末张开舵应实际完成下牌');
+      g=reset(0);g.players[0].hand=[19,19];g.players[0].melds=fixed();g.deck=[19];g.draw();refresh();
+      check(g.phase==='discard'&&g.players[0].melds.at(-1).type==='sao'&&!!g.selfWin(),'末张先扫后仍可合法胡');
+      document.querySelector('#actions button.hu').click();check(g.result?.winner===0,'末张先扫后成胡不能提前流庄');
+      return {ordinaryLastCardDraw:true,allPlayers:true,noExtraDiscard:true,lastTileVisible:true,noFireworks:true,dealerRetained:true,lastCardHu:true,lastCardKaiduo:true,lastCardSaoHu:true};
+    })()`);
+    assert.equal(lastCardChecks.ordinaryLastCardDraw,true);
+    console.log('末张直接流庄界面验证通过',lastCardChecks);
     assert.deepEqual(external, [], '本地页面不应发起网络请求');
     assert.deepEqual(errors, [], '浏览器运行不应抛出异常');
-    console.log(JSON.stringify({ passed: true, testSeed, initial, ordinaryDrawFaceUp:true, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, localCelebration, celebrationScrollAndResize:true, rejectedDraws: drawnDiscards, manualRejects: rejected, automaticDrawChecks, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, nextDealers, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
+    console.log(JSON.stringify({ passed: true, testSeed, initial, ordinaryDrawFaceUp:true, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, localCelebration, celebrationScrollAndResize:true, rejectedDraws: drawnDiscards, manualRejects: rejected, automaticDrawChecks, lastCardChecks, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, nextDealers, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
     await send('Browser.close').catch(() => {});
   } finally {
     clearTimeout(timeout);

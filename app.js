@@ -98,7 +98,7 @@
     } else if (game.drawn?.player === who) {
       area.dataset.event = 'draw';
       area.dataset.public = String(game.drawn.public);
-      caption.append(node('strong', '', who === 0 ? '你摸到' : (game.drawn.public ? '刚摸出' : '已摸牌')), node('small', '', game.phase === 'claim' ? '等待接牌回应' : '等待处理'));
+      caption.append(node('strong', '', who === 0 ? '你摸到' : (game.drawn.public ? '刚摸出' : '已摸牌')), node('small', '', game.result?.reason === 'last-card' ? '最后一张 · 已流庄' : (game.phase === 'claim' ? '等待接牌回应' : '等待处理')));
       area.append(caption, tile(game.drawn.card, false, who !== 0 && !game.drawn.public));
     } else if (game.last?.claimed && game.last.from === who && game.last.claimedBy === who) {
       caption.append(node('strong', '', '自摸胡牌'), node('small', '', '胡牌已结算'));
@@ -456,8 +456,8 @@
     area.replaceChildren();
     if (game.phase !== 'over') return;
     const r = game.result;
-    area.append(node('h2', '', r.winner === null ? '本局流局' : NAMES[r.winner] + (r.how === '破扫胡' ? '破扫胡' : '胡牌') + ' · ' + r.hu + '胡'));
-    area.append(node('p', '', r.winner === null ? (r.reason === 'closed' ? '三家均已封手，无人胡牌。可以重新发牌再来一局。' : '底牌摸完，无人胡牌。可以重新发牌再来一局。') : r.how + (r.skipOpen ? '（免开舵）' : '') + '。下方展示最终分组；本版只记录本局胡数，不计算醒牌、舵数和特殊加分。'));
+    area.append(node('h2', '', r.winner === null ? (r.reason === 'last-card' ? '本局流庄' : '本局流局') : NAMES[r.winner] + (r.how === '破扫胡' ? '破扫胡' : '胡牌') + ' · ' + r.hu + '胡'));
+    area.append(node('p', '', r.winner === null ? (r.reason === 'last-card' ? '最后一张底牌无人可胡，且无需扫、扫穿或开舵，直接流庄；不再吃碰和另打手牌，下一局原庄家继续坐庄。' : (r.reason === 'closed' ? '三家均已封手，无人胡牌。可以重新发牌再来一局。' : '底牌摸完，无人胡牌。可以重新发牌再来一局。')) : r.how + (r.skipOpen ? '（免开舵）' : '') + '。下方展示最终分组；本版只记录本局胡数，不计算醒牌、舵数和特殊加分。'));
     if (r.winner !== null) {
       const groups = node('div', 'melds');
       game.players[r.winner].melds.forEach(m => groups.append(meldView(m)));
