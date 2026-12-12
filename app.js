@@ -374,6 +374,9 @@
   function chiText(plan, card) {
     return plan.groups.map((group, index) => (index ? '下火 ' : '') + leadFirst(group, card).map(label).join(' / ')).join('；');
   }
+  function shouldAutoDiscardDraw() {
+    return game.active === 0 && game.phase === 'drawChoice' && !!game.drawn && !game.selfWin() && !game.drawChiOptions().length;
+  }
   function drawActions() {
     const area = $('actions');
     area.replaceChildren();
@@ -424,11 +427,13 @@
         const b = addButton(area, '吃并下牌 ' + chiText(plan, game.drawn.card), () => act(() => game.keepDraw(index)));
         b.dataset.fireCount = plan.groups.length - 1;
       });
+      if (shouldAutoDiscardDraw()) {
+        area.append(node('span', 'waiting', '摸牌展示中，稍后自动打出…'));
+        hint.textContent = game.isBlocked(0, game.drawn.card, 'chi') ? '这张牌本局不能再吃，手牌变化也不解除；当前不能胡，停留后自动打出，无需确认。' : '没有能完成吃牌及下火的合法方案，也不能胡；停留后自动打出，无需确认。';
+        return;
+      }
       addButton(area, '不要，直接打出', () => act(() => game.rejectDraw()), 'secondary');
-      const blockedChi = game.isBlocked(0, game.drawn.card, 'chi');
-      if (blockedChi) hint.textContent = '这张牌此前能吃未吃，或自己已经打出，本局不能再吃，手牌变化也不解除。当前不能胡，须直接打出。';
-      else if (options.length) hint.textContent = '选定完整吃牌与下火方案，一起明示下牌，再出一张手牌；不要则直接打出摸牌。';
-      else hint.textContent = '没有能完成吃牌及下火的合法方案，也不能胡，须直接打出摸牌。';
+      hint.textContent = '选定完整吃牌与下火方案，一起明示下牌，再出一张手牌；不要则直接打出摸牌。';
     } else if (game.active === 0 && game.phase === 'discard') {
       const forcedWin = game.selfWin();
       if (forcedWin) {
@@ -498,7 +503,7 @@
     }
     $('deck-count').textContent = game.deck.length;
     $('dealer-label').textContent = NAMES[game.dealer] + '坐庄';
-    $('status').textContent = game.message;
+    $('status').textContent = shouldAutoDiscardDraw() ? '你的摸牌展示中，稍后自动打出' : game.message;
     const p = game.players[0];
     const finalGroups = winningGroups(0);
     $('hand-count').textContent = p.hand.length + ' 张' + (game.dealer === 0 ? ' · 庄家' : '') + (p.closed ? ' · 胡数不足，已封手' : '') + (finalGroups ? ' · 胡牌已归位' : '');
@@ -659,16 +664,25 @@
     endDrag();
   }
   function schedule() {
+    clearTimeout(timer);
+    timer = null;
     if (flight || dragging) return;
     const offer = game.offer();
-    const automated = game.phase !== 'over' && (offer ? offer.who !== 0 : game.active !== 0);
+    const autoDiscard = shouldAutoDiscardDraw();
+    const automated = autoDiscard || (game.phase !== 'over' && (offer ? offer.who !== 0 : game.active !== 0));
     if (!automated) return;
+    const scheduledGame = game, drawn = game.drawn;
     const base = Number($('speed').value);
     const delay = Math.max(1, Math.round(base * (0.6 + Math.random() * 0.8)));
     timer = setTimeout(() => {
+      timer = null;
+      if (game !== scheduledGame || flight || dragging) return;
       selectedIndex = null;
       selectedId = null;
-      game.stepBot();
+      if (autoDiscard) {
+        if (game.drawn !== drawn || !shouldAutoDiscardDraw()) return;
+        game.rejectDraw();
+      } else game.stepBot();
       render();
     }, delay);
   }

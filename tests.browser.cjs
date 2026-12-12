@@ -302,7 +302,8 @@ async function main() {
       const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
       fs.writeFileSync(path.join(path.dirname(process.env.ZIPAI_SCREENSHOT), 'guilin-zipai-fireworks.png'), Buffer.from(shot.data, 'base64'));
     }
-    assert.ok(rejected > 0 && kept > 0, '应覆盖直接打出与自摸吃牌明示下牌两种操作');
+    const drawnDiscards = await evaluate("window.zipaiTestGame.players[0].discardHistory.filter(entry => entry.source === 'draw').length");
+    assert.ok(drawnDiscards > 0 && kept > 0, '应覆盖摸牌直接打出与自摸吃牌明示下牌两种操作');
     const fireGroups = await evaluate("document.querySelectorAll('#self-melds [data-fire=\"true\"]').length");
     assert.equal(await evaluate('window.zipaiRestrictionChecked'), true, '应验证过牌提示及理牌不解除限制');
     const claimedDiscards = await evaluate("document.querySelectorAll('.player-discards .tile.claimed').length");
@@ -593,9 +594,73 @@ async function main() {
       return results;
     })()`);
     assert.deepEqual(nextDealers, [0,0,2,2,2,1,1], '应覆盖玩家坐庄、两家电脑坐庄、连庄和流局保庄');
+    const automaticDrawChecks = await evaluate(`(async () => {
+      const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      const check=(condition,message)=>{if(!condition)throw new Error(message);};
+      const speed=document.getElementById('speed');speed.add(new Option('自动出牌验证','200'));
+      document.getElementById('motion').value='off';
+      const refresh=()=>document.getElementById('sort-size').click();
+      function setup(hand,card,blocked=false) {
+        const g=window.zipaiTestGame;
+        g.players.forEach((p,i)=>{p.hand=[];p.melds=[];p.discards=[];p.discardHistory=[];p.passedChi={};p.passedPeng={};p.closed=false;g.changed(i);});
+        g.pending=null;g.drawn=null;g.last=null;g.lastDraw=null;g.result=null;g.logs=[];g.minimum=10;
+        g.players[0].hand=hand.slice();if(blocked)g.players[0].passedChi[card]=0;
+        g.active=0;g.phase='draw';g.deck=[card];g.draw();return g;
+      }
+      const waitFor=async(predicate,timeout=700)=>{const until=performance.now()+timeout;while(!predicate()&&performance.now()<until)await pause(10);check(predicate(),'摸牌未按时自动打出');};
+      // 正常速度确实停留1.2～2.8秒，并实际通过计时器打出而非点击确认。
+      let g=setup([0,3,6],19);speed.value='2000';
+      const samples=[],originalTimeout=window.setTimeout;
+      window.setTimeout=(handler,ms,...args)=>{samples.push(ms);return originalTimeout(handler,ms,...args);};
+      try{refresh();}finally{window.setTimeout=originalTimeout;}
+      check(samples.length===1&&samples[0]>=1200&&samples[0]<=2800,'自动打出应采用正常行动节奏');
+      check(g.phase==='drawChoice'&&!!document.querySelector('#self-current .tile[data-value="19"]')&&!document.querySelector('#actions button'),'无选择摸牌只展示，不应再要求确认');
+      await pause(80);check(g.players[0].discardHistory.length===0,'摸牌不能立即消失');
+      await waitFor(()=>g.players[0].discardHistory.length===1,3100);
+      check(g.players[0].hand.join()==='0,3,6'&&g.players[0].discardHistory[0].card===19&&g.players[0].discardHistory[0].source==='draw','自动出牌只打出该摸牌，原手牌及来源保持正确');
+      // 禁吃和下火配不齐均没有选择；都应自动打出，并保留过牌记录。
+      for(const blocked of [false,true]) {
+        g=setup(blocked?[0,2,8]:[0,1,2],1,blocked);speed.value='200';refresh();
+        check(g.drawChiOptions().length===0&&!g.selfWin(),'场景必须没有合法吃胡');
+        await waitFor(()=>g.players[0].discardHistory.length===1);
+        check(g.players[0].discardHistory[0].card===1&&g.players[0].hand.join()===(blocked?'0,2,8':'0,1,2'),'自动打出不能消耗原手牌');
+        if(blocked)check(Object.hasOwn(g.players[0].passedChi,1),'自动处理不能解除本局禁吃');
+      }
+      // 有选择时不能代替玩家决定。
+      g=setup([0,2,8],1);refresh();await pause(330);
+      check(g.phase==='drawChoice'&&g.drawn.card===1&&!!document.querySelector('#actions button')&&Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('吃并下牌'))&&g.players[0].discardHistory.length===0,'可吃时须保留吃牌和拒收入口，不得超时打出');
+      g=setup([1,2],0);g.players[0].melds=[[3,4,5],[6,7,8],[10,11,12],[13,14,15],[16,17,18],[9,9,9]].map((cards,i)=>({cards,type:i===5?'sao':'chi'}));
+      // 重新经过draw，使胡牌从正常的回应流程产生。
+      g.phase='draw';g.drawn=null;g.lastDraw=null;g.deck=[0];g.draw();refresh();await pause(330);
+      check(g.offer()?.type==='hu'&&Array.from(document.querySelectorAll('#actions button')).some(b=>b.textContent.startsWith('胡'))&&g.players[0].discardHistory.length===0,'合法可胡必须保留确认，不能自动打出');
+      g=setup([1,1,8],19);g.drawn=null;g.phase='draw';g.active=2;g.deck=[1];g.draw();refresh();await pause(330);
+      check(g.offer()?.who===0&&g.offer()?.type==='peng'&&g.players[2].discardHistory.length===0,'别人摸出的碰牌响应不能被自动打出跳过');
+      // 拖动暂停；结束后重新展示一段时间再打出。
+      g=setup([0,3,6],19);refresh();
+      const card=document.querySelector('#hand .hand-card');
+      card.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:new DataTransfer()}));
+      await pause(330);check(g.players[0].discardHistory.length===0,'拖动理牌期间不得自动出牌');
+      card.dispatchEvent(new DragEvent('dragend',{bubbles:true}));
+      await waitFor(()=>g.players[0].discardHistory.length===1);
+      check(g.players[0].hand.join()==='0,3,6','拖动和自动打出应保留手牌');
+      // 从正常速度切到快速验证节奏，旧计时应取消且只打出一次。
+      g=setup([0,3,6],19);speed.value='2000';refresh();
+      speed.value='200';speed.dispatchEvent(new Event('change'));
+      await waitFor(()=>g.players[0].discardHistory.length===1);
+      check(g.players[0].discardHistory.length===1,'切换速度后只能自动出一张');
+      // 换局后旧计时不能再操作新局。
+      const old=setup([0,3,6],19);old.dealer=0;refresh();const confirm=window.confirm;window.confirm=()=>true;
+      document.getElementById('new-game').click();window.confirm=confirm;const next=window.zipaiTestGame;
+      const initial=JSON.stringify({hand:next.players[0].hand,deck:next.deck,history:next.players[0].discardHistory});
+      await pause(330);
+      check(next!==old&&old.players[0].discardHistory.length===0&&JSON.stringify({hand:next.players[0].hand,deck:next.deck,history:next.players[0].discardHistory})===initial,'重新发牌必须取消旧局自动动作');
+      return {normalDelay:samples[0],automaticDiscard:true,blockedChi:true,incompleteFire:true,chiWaits:true,huWaits:true,pengWaits:true,dragPauses:true,speedChange:true,newRoundCancels:true};
+    })()`);
+    assert.equal(automaticDrawChecks.automaticDiscard, true);
+    console.log('摸牌停留后自动打出界面验证通过', automaticDrawChecks);
     assert.deepEqual(external, [], '本地页面不应发起网络请求');
     assert.deepEqual(errors, [], '浏览器运行不应抛出异常');
-    console.log(JSON.stringify({ passed: true, testSeed, initial, ordinaryDrawFaceUp:true, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, localCelebration, celebrationScrollAndResize:true, rejectedDraws: rejected, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, nextDealers, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
+    console.log(JSON.stringify({ passed: true, testSeed, initial, ordinaryDrawFaceUp:true, arrangedGroups: arranged.groups, nativeGroupDrag:true, nativeCardDrag:true, dragWhileWaiting:true, manualLayoutRetained:true, fireworks, localCelebration, celebrationScrollAndResize:true, rejectedDraws: drawnDiscards, manualRejects: rejected, automaticDrawChecks, exposedDrawChis: kept, fireGroups, passedRestriction: true, perPlayerDiscards: piles.count, claimedDiscardHistory: claimedDiscards, localCurrentCards: true, claimMotion, animationCleanup: true, reducedMotion: true, darkMeldVisibility: true, completedRound: true, nextDealers, narrowWindow: true, externalRequests: external.length, browserErrors: errors.length, screenshot: screenshot || null }, null, 2));
     await send('Browser.close').catch(() => {});
   } finally {
     clearTimeout(timeout);

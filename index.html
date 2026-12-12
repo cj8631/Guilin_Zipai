@@ -16,7 +16,7 @@
       <div><div class="eyebrow">本地离线 · 三人对局</div><h1>桂林字牌 <span>数字基础版</span></h1></div>
       <div class="settings">
         <label>起胡 <select id="minimum"><option value="10">10 胡</option><option value="15">15 胡</option><option value="0">不限胡数（练习）</option></select></label>
-        <label>电脑速度 <select id="speed"><option value="2000">正常（1.2～2.8秒）</option><option value="700">快速（0.4～1秒）</option><option value="3500">慢速（2.1～4.9秒）</option></select></label>
+        <label>行动速度 <select id="speed"><option value="2000">正常（1.2～2.8秒）</option><option value="700">快速（0.4～1秒）</option><option value="3500">慢速（2.1～4.9秒）</option></select></label>
         <label>动画效果 <select id="motion"><option value="on">开启</option><option value="auto">跟随系统</option><option value="off">关闭</option></select></label>
         <button id="new-game" class="secondary">重新发牌</button>
       </div>
@@ -79,9 +79,9 @@
         <li><strong>简化项：</strong>本次动作与胡息依据黄金岛<a href="https://www.80166.com/guide/rule/byzp.html" target="_blank" rel="noreferrer">八一字牌官方规则</a>核对。三提五坎天胡不在该页所列规则中，本版不加入。暂只显示胡数，不含翻醒、舵数、天胡地胡海底胡加倍及完整输赢结算；起手暗组采用自动归组辅助展示。保留已确认的小字数字牌面、全部强制胡、谁胡谁坐庄和流局保庄。</li>
         <li><strong>电脑：</strong>使用保留对子与相邻牌的基础策略，不查看你的手牌。流局没有输赢积分，暂只显示本局胡数。</li>
       </ul>
-      <p>全程无需联网、账号或安装。设置中的起胡数从下一局生效。电脑每次行动采用随机延迟，默认正常速度为 1.2～2.8 秒，可随时切换快慢，立即生效。</p>
+      <p>全程无需联网、账号或安装。设置中的起胡数从下一局生效。不能吃、不能胡的摸牌，展示后自动打出，无需再次确认；能吃或能胡时仍等待选择。电脑行动与自动打出的停留采用相同节奏，默认 1.2～2.8 秒，可随时切换快慢；理牌拖动时暂停，结束后继续。</p>
     </details>
-    <footer>桂林字牌 · 离线基础版 v0.24　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
+    <footer>桂林字牌 · 离线基础版 v0.25　<span>纯文字牌面与本地绘制特效，无图片、无外部依赖</span></footer>
   </main>
   <div id="card-motion-layer" aria-hidden="true"></div>
   <div id="celebration-assets" hidden><canvas id="fireworks" aria-hidden="true" hidden></canvas><div id="win-celebration" aria-hidden="true" hidden></div></div>
